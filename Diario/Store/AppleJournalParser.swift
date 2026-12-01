@@ -29,7 +29,7 @@ enum AppleJournalParser {
             var place: Place {
                 let parts = [placeName, city].compactMap { $0 }.filter { !$0.isEmpty }
                 let name = parts.count == 2 && parts[0].localizedStandardContains(parts[1]) ? parts[0] : parts.joined(separator: ", ")
-                return Place(name: name.isEmpty ? "Lugar" : name, latitude: latitude, longitude: longitude)
+                return Place(name: name.isEmpty ? String(localized: "Lugar") : name, latitude: latitude, longitude: longitude)
             }
         }
 

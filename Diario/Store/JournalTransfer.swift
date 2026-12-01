@@ -10,10 +10,10 @@ struct ImportSummary: Equatable {
     var missingImages = 0
 
     var text: String {
-        var lines = ["Entradas importadas: \(imported)."]
-        if skipped > 0 { lines.append("Ya estaban en el diario: \(skipped).") }
-        if failed > 0 { lines.append("No se han podido leer: \(failed).") }
-        if missingImages > 0 { lines.append("Imágenes que faltaban: \(missingImages).") }
+        var lines = [String(localized: "Entradas importadas: \(imported).")]
+        if skipped > 0 { lines.append(String(localized: "Ya estaban en el diario: \(skipped).")) }
+        if failed > 0 { lines.append(String(localized: "No se han podido leer: \(failed).")) }
+        if missingImages > 0 { lines.append(String(localized: "Imágenes que faltaban: \(missingImages).")) }
         return lines.joined(separator: "\n")
     }
 }
@@ -26,10 +26,10 @@ enum TransferError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notAppleJournalExport: "La carpeta no contiene una exportación de Diario de Apple (falta «Entries»)."
-        case .nothingToExport: "Todavía no hay entradas que exportar."
-        case .emptyBackup: "El archivo no contiene ninguna entrada de Diario."
-        case .archive(let detail): "No se ha podido procesar el archivo .zip. \(detail)"
+        case .notAppleJournalExport: String(localized: "La carpeta no contiene una exportación de Diario de Apple (falta «Entries»).")
+        case .nothingToExport: String(localized: "Todavía no hay entradas que exportar.")
+        case .emptyBackup: String(localized: "El archivo no contiene ninguna entrada de Diario.")
+        case .archive(let detail): String(localized: "No se ha podido procesar el archivo .zip. \(detail)")
         }
     }
 }

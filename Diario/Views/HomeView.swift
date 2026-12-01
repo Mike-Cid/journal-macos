@@ -7,11 +7,17 @@ struct HomeView: View {
     @State private var pendingDelete: Entry?
     @State private var mode = Mode.entries
 
-    private enum Mode: String, CaseIterable, Identifiable {
-        case entries = "Entradas"
-        case map = "Mapa"
+    private enum Mode: CaseIterable, Identifiable {
+        case entries, map
 
         var id: Self { self }
+
+        var label: LocalizedStringKey {
+            switch self {
+            case .entries: "Entradas"
+            case .map: "Mapa"
+            }
+        }
     }
 
     private struct MonthSection: Identifiable {
@@ -51,7 +57,7 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Picker("Vista", selection: $mode) {
-                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(Mode.allCases) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }

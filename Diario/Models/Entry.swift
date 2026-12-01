@@ -19,12 +19,12 @@ struct Entry: Codable, Identifiable, Equatable {
     var cover: Cover?
     var blocks: [Block] = [Block(.text(TextContent()))]
 
-    var displayTitle: String { title.isEmpty ? "Sin título" : title }
+    var displayTitle: String { title.isEmpty ? String(localized: "Sin título") : title }
 
     /// Resumen de los lugares para la tarjeta: «Lisboa y 2 más».
     var placeSummary: String? {
         guard let first = places.first else { return nil }
-        return places.count == 1 ? first.name : "\(first.name) y \(places.count - 1) más"
+        return places.count == 1 ? first.name : String(localized: "\(first.name) y \(places.count - 1) más")
     }
 
     /// Texto plano de toda la entrada, para la búsqueda.
@@ -124,10 +124,10 @@ enum TextStyle: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .title: "Título"
-        case .heading: "Encabezado"
-        case .body: "Texto"
-        case .quote: "Cita"
+        case .title: String(localized: "Título")
+        case .heading: String(localized: "Encabezado")
+        case .body: String(localized: "Texto")
+        case .quote: String(localized: "Cita")
         }
     }
 
@@ -159,9 +159,9 @@ enum RowAlignment: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .leading: "Izquierda"
-        case .center: "Centro"
-        case .trailing: "Derecha"
+        case .leading: String(localized: "Izquierda")
+        case .center: String(localized: "Centro")
+        case .trailing: String(localized: "Derecha")
         }
     }
 

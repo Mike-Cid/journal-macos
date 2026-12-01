@@ -10,7 +10,7 @@ enum CurrentLocation {
     static func place() async -> Place? {
         guard let location = await location() else { return nil }
         let item = try? await MKReverseGeocodingRequest(location: location)?.mapItems.first
-        let name = item?.addressRepresentations?.cityWithContext ?? item?.name ?? "Ubicación actual"
+        let name = item?.addressRepresentations?.cityWithContext ?? item?.name ?? String(localized: "Ubicación actual")
         return Place(name: name, latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
     }
 

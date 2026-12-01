@@ -94,8 +94,8 @@ struct PlacePicker: View {
             } label: {
                 row(
                     symbol: "character.cursor.ibeam",
-                    title: AttributedString("Usar «\(trimmedQuery)» tal cual"),
-                    subtitle: "Mapas intentará situarlo; si no puede, no saldrá en el mapa."
+                    title: AttributedString(localized: "Usar «\(trimmedQuery)» tal cual"),
+                    subtitle: String(localized: "Mapas intentará situarlo; si no puede, no saldrá en el mapa.")
                 )
             }
         }

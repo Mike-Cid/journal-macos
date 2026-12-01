@@ -1,0 +1,40 @@
+{
+  "sourceLanguage": "es",
+  "strings": {
+    "NSLocationUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diario uses your location to add a place to new entries."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diario usa tu ubicación para ponerle lugar a las entradas nuevas."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diario uses your location to add a place to new entries."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diario usa tu ubicación para ponerle lugar a las entradas nuevas."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

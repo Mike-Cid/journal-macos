@@ -5,7 +5,7 @@ import OSLog
 
 /// Aviso para el usuario: un error o el resultado de una importación.
 struct Notice: Equatable {
-    var title = "Algo ha fallado"
+    var title = String(localized: "Algo ha fallado")
     var text: String
 }
 
@@ -248,7 +248,8 @@ final class JournalStore {
         entries.sort { $0.date > $1.date }
     }
 
-    func report(_ message: String, _ error: Error) {
+    func report(_ message: LocalizedStringResource, _ error: Error) {
+        let message = String(localized: message)
         log.error("\(message): \(error.localizedDescription)")
         notice = Notice(text: "\(message).\n\(error.localizedDescription)")
     }

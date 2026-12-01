@@ -162,7 +162,7 @@ struct EntryEditorView: View {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
-                    .help(place.hasCoordinate ? place.name : "Sin coordenadas: no aparece en el mapa")
+                    .help(place.hasCoordinate ? place.name : String(localized: "Sin coordenadas: no aparece en el mapa"))
                 }
             }
         }

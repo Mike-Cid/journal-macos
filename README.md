@@ -43,6 +43,25 @@ Run the tests with:
 xcodebuild -project Diario.xcodeproj -scheme Diario -destination 'platform=macOS' -derivedDataPath build test
 ```
 
+## Language
+
+The app is available in Spanish and English, and both are included in every build. It follows the language of your Mac:
+
+- If Spanish comes before English in your preferred languages, the app is in Spanish; if English comes first, it is in English.
+- With any other language, it falls back to Spanish.
+
+To use a language different from the rest of your Mac, either:
+
+- open **System Settings → General → Language & Region → Applications**, add Diario and pick the language, or
+- set it from the terminal, then relaunch the app:
+
+  ```sh
+  defaults write app.diario.Diario AppleLanguages -array en   # or es
+  defaults delete app.diario.Diario AppleLanguages            # back to the system language
+  ```
+
+All the text lives in `Diario/Localizable.xcstrings`. To add a language, open that file in Xcode and add a localization.
+
 ## Your data
 
 Entries are stored in `~/Library/Application Support/Diario/Entries`. Each entry has its own folder with an `entry.json` file and its images.
@@ -62,6 +81,7 @@ Entries are stored in `~/Library/Application Support/Diario/Entries`. Each entry
 | `Diario/Views` | Home page, entry editor, blocks, cover editor, map and place picker |
 | `DiarioTests` | Unit tests for storage, import, backup, layout maths and rich text |
 | `Tools/make_icon.swift` | Draws the app icon |
+| `Diario/Localizable.xcstrings` | Spanish and English text |
 | `project.yml` | XcodeGen project definition |
 
 To regenerate the app icon after changing the script:
@@ -75,4 +95,3 @@ swift Tools/make_icon.swift Diario/Assets.xcassets/AppIcon.appiconset
 - No iCloud sync and no iPhone or iPad version.
 - No undo for deleting or moving blocks.
 - The build is signed ad hoc and is not sandboxed, so it is meant for running on your own Mac, not for distribution.
-- The interface is in Spanish only.

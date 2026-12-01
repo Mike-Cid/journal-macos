@@ -38,9 +38,9 @@ final class Session {
         isAuthenticating = true
         defer { isAuthenticating = false }
         let context = LAContext()
-        context.localizedCancelTitle = "Cancelar"
+        context.localizedCancelTitle = String(localized: "Cancelar")
         do {
-            try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "desbloquear tu diario")
+            try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: String(localized: "desbloquear tu diario"))
             isUnlocked = true
             errorMessage = nil
         } catch let error as LAError where [.userCancel, .appCancel, .systemCancel].contains(error.code) {
