@@ -1,0 +1,47 @@
+name: Diario
+options:
+  bundleIdPrefix: app.diario
+  deploymentTarget:
+    macOS: "27.0"
+  developmentLanguage: es
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Diario:
+    type: application
+    platform: macOS
+    sources: [Diario]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.diario.Diario
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Diario
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Diario usa tu ubicación para ponerle lugar a las entradas nuevas.
+        INFOPLIST_KEY_NSLocationUsageDescription: Diario usa tu ubicación para ponerle lugar a las entradas nuevas.
+        ENABLE_HARDENED_RUNTIME: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  DiarioTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [DiarioTests]
+    dependencies:
+      - target: Diario
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Diario:
+    build:
+      targets:
+        Diario: all
+    run:
+      config: Debug
+    test:
+      targets: [DiarioTests]
