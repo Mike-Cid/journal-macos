@@ -160,8 +160,9 @@ struct ResizableImage<MenuItems: View>: View {
             .opacity(isMoving ? 0.35 : 1)
             .contentShape(.rect)
             .gesture(moveGesture, isEnabled: isEditing)
-            .onTapGesture { if isEditing { isFraming = true } }
-            .help(isEditing ? LocalizedStringKey("Haz clic para ajustar el encuadre o arrástrala para moverla") : "")
+            .gesture(TapGesture().onEnded { isFraming = true }, isEnabled: isEditing)
+            .copyOnDoubleClick(file: item.file, entryID: entryID, isEnabled: !isEditing)
+            .help(isEditing ? LocalizedStringKey("Haz clic para ajustar el encuadre o arrástrala para moverla") : LocalizedStringKey("Haz doble clic para copiarla"))
             .overlay {
                 if isEditing, isHovering || dragStart != nil {
                     RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 2)

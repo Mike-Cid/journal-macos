@@ -139,3 +139,46 @@ struct StoredImage<Content: View>: View {
             .task(id: file) { image = await store.loadImage(file, in: entryID, maxPixel: maxPixel) }
     }
 }
+
+extension View {
+    /// Con `isEnabled`, un doble clic copia la imagen original (sin recortar) al portapapeles.
+    func copyOnDoubleClick(file: String, entryID: UUID, isEnabled: Bool) -> some View {
+        modifier(CopyOnDoubleClick(file: file, entryID: entryID, isEnabled: isEnabled))
+    }
+}
+
+private struct CopyOnDoubleClick: ViewModifier {
+    @Environment(JournalStore.self) private var store
+    let file: String
+    let entryID: UUID
+    let isEnabled: Bool
+    @State private var didCopy = false
+
+    func body(content: Content) -> some View {
+        content
+            .gesture(TapGesture(count: 2).onEnded(copy), isEnabled: isEnabled)
+            .overlay {
+                if didCopy {
+                    Label("Imagen copiada", systemImage: "checkmark")
+                        .font(.callout.weight(.medium))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .glassEffect()
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: didCopy)
+            .task(id: didCopy) {
+                guard didCopy else { return }
+                try? await Task.sleep(for: .seconds(1.2))
+                didCopy = false
+            }
+    }
+
+    private func copy() {
+        guard let image = NSImage(contentsOf: store.folder(for: entryID).appending(path: file)) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([image])
+        didCopy = true
+    }
+}

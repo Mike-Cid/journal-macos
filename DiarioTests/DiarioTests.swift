@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import SwiftUI
 import XCTest
 @testable import Diario
@@ -319,6 +320,53 @@ final class DiarioTests: XCTestCase {
         ]
         for word in ["viaje", "oporto", "francesinha", "tranvia"] {
             XCTAssertTrue(entry.searchableText.localizedStandardContains(word), word)
+        }
+    }
+
+    // MARK: - PDF
+
+    func testEntryPDFPaginatesTextImagesAndTables() throws {
+        let store = JournalStore(root: root)
+        var entry = Entry()
+        entry.title = "Un fin de semana en Oporto"
+        entry.places = [Place(name: "Oporto"), Place(name: "Vila Nova de Gaia")]
+        let photoSize = CGSize(width: 1600, height: 1000)
+        let landscape = NSImage(size: photoSize, flipped: false) { rect in
+            NSGradient(colors: [.systemIndigo, .systemPink, .systemOrange])?.draw(in: rect, angle: -90)
+            NSColor.white.withAlphaComponent(0.85).setFill()
+            NSBezierPath(ovalIn: CGRect(x: 650, y: 380, width: 300, height: 300)).fill()
+            return true
+        }
+        let png = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(landscape.tiffRepresentation))?.representation(using: .png, properties: [:]))
+        let photo = try XCTUnwrap(store.importImage(data: png, fileExtension: "png", into: entry.id))
+        entry.cover = Cover(file: photo)
+        let walk = String(repeating: "Caminamos junto al río hasta que se hizo de noche y las luces de la otra orilla se encendieron una a una. ", count: 6)
+        let side = ImageItem(file: photo, naturalSize: photoSize, maxWidth: 300)
+        let half = ImageItem(file: photo, naturalSize: photoSize, maxWidth: 356)
+        entry.blocks = [
+            Block(.text(TextContent(style: .heading, text: AttributedString("El primer día")))),
+            Block(.text(TextContent(text: AttributedString(walk), sideImage: SideImage(item: side, side: .trailing)))),
+            Block(.images(ImageRow(items: [half, half]))),
+            Block(.text(TextContent(style: .quote, text: AttributedString("La ciudad se ve mejor desde el puente.")))),
+            Block(.table(TableContent(cells: [["Día", "Plan"], ["Sábado", "Ribeira y puente"], ["Domingo", "Serralves"]]))),
+        ] + Array(repeating: Block(.text(TextContent(text: AttributedString(walk)))), count: 5)
+
+        let data = EntryPDF.data(for: entry, store: store)
+        let document = try XCTUnwrap(PDFDocument(data: data))
+        XCTAssertGreaterThan(document.pageCount, 1)
+        let text = try XCTUnwrap(document.string)
+        for expected in ["Un fin de semana en Oporto", "El primer día", "Serralves", "desde el puente"] {
+            XCTAssertTrue(text.contains(expected), expected)
+        }
+
+        // Con TEST_RUNNER_PDF_PREVIEW=<carpeta> se guardan el PDF y cada página en PNG para revisarlos.
+        guard let folder = ProcessInfo.processInfo.environment["PDF_PREVIEW"].map(URL.init(fileURLWithPath:)) else { return }
+        try data.write(to: folder.appending(path: "entry.pdf"))
+        for index in 0..<document.pageCount {
+            let page = try XCTUnwrap(document.page(at: index))
+            let image = page.thumbnail(of: NSSize(width: 1190, height: 1684), for: .mediaBox)
+            let rep = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation)))
+            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: folder.appending(path: "page\(index + 1).png"))
         }
     }
 }

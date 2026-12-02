@@ -321,6 +321,26 @@
         }
       }
     },
+    "Compartir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share"
+          }
+        }
+      }
+    },
+    "Compartir la entrada como PDF": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share the entry as a PDF"
+          }
+        }
+      }
+    },
     "Cursiva": {
       "localizations": {
         "en": {
@@ -551,6 +571,16 @@
         }
       }
     },
+    "Enviar como PDF…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send as PDF…"
+          }
+        }
+      }
+    },
     "Escribe aquí…": {
       "localizations": {
         "en": {
@@ -611,6 +641,16 @@
         }
       }
     },
+    "Guardar como PDF…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as PDF…"
+          }
+        }
+      }
+    },
     "Haz clic para ajustar el encuadre o arrástrala para moverla": {
       "localizations": {
         "en": {
@@ -621,12 +661,32 @@
         }
       }
     },
+    "Haz doble clic para copiarla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-click to copy it"
+          }
+        }
+      }
+    },
     "Imagen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Image"
+          }
+        }
+      }
+    },
+    "Imagen copiada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image Copied"
           }
         }
       }
@@ -897,6 +957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The backup could not be exported"
+          }
+        }
+      }
+    },
+    "No se ha podido guardar el PDF": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save the PDF"
           }
         }
       }
