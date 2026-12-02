@@ -35,9 +35,11 @@ final class DiarioTests: XCTestCase {
         entry.title = "Lisboa"
         entry.places = [Place(name: "Lisboa, Portugal", latitude: 38.72, longitude: -9.14), Place(name: "Sin coordenadas")]
         entry.cover = Cover(file: "portada.jpg", zoom: 2, offsetX: 0.5, offsetY: -1)
+        var framed = ImageItem(file: "a.png", naturalSize: CGSize(width: 400, height: 200), maxWidth: 300)
+        framed.framing = Framing(zoom: 2, offsetX: -0.5, offsetY: 1)
         entry.blocks = [
-            Block(.text(TextContent(style: .quote, text: text))),
-            Block(.images(ImageRow(items: [ImageItem(file: "a.png", naturalSize: CGSize(width: 400, height: 200), maxWidth: 300)]))),
+            Block(.text(TextContent(style: .quote, text: text, sideImage: SideImage(item: framed, side: .trailing)))),
+            Block(.images(ImageRow(items: [framed]))),
             Block(.table(TableContent())),
         ]
         store.update(entry)
@@ -126,7 +128,7 @@ final class DiarioTests: XCTestCase {
         let layout = CoverLayout(image: CGSize(width: 400, height: 100), frame: frame, zoom: 1)
         XCTAssertEqual(layout.imageSize, CGSize(width: 400, height: 100))
         XCTAssertEqual(layout.overflow, CGSize(width: 120, height: 0))
-        XCTAssertEqual(layout.translation(for: Cover(file: "", offsetX: -1, offsetY: 1)), CGSize(width: -120, height: 0))
+        XCTAssertEqual(layout.translation(for: Framing(offsetX: -1, offsetY: 1)), CGSize(width: -120, height: 0))
         XCTAssertEqual(layout.offset(from: .zero, drag: CGSize(width: 60, height: 50)), CGPoint(x: 0.5, y: 0))
         XCTAssertEqual(layout.offset(from: .zero, drag: CGSize(width: 999, height: 0)).x, 1)
 
@@ -174,6 +176,121 @@ final class DiarioTests: XCTestCase {
             return 0
         }
         XCTAssertEqual(counts, [3, 1])
+    }
+
+    // MARK: - Mover imágenes
+
+    private func photo(_ file: String, width: Double = 200, height: Double = 100) -> ImageItem {
+        ImageItem(file: file, naturalSize: CGSize(width: width, height: height), maxWidth: width)
+    }
+
+    private func rowFiles(_ block: Block) -> [String] {
+        if case .images(let row) = block.content { return row.items.map(\.file) }
+        return []
+    }
+
+    func testImageRowInsertionPointsFollowAlignment() {
+        // Alineada a la izquierda: «a» ocupa 0…200 y «b» 208…408.
+        var row = ImageRow(items: [photo("a"), photo("b")], alignment: .leading)
+        XCTAssertEqual(row.insertionIndex(at: 50), 0)
+        XCTAssertEqual(row.insertionIndex(at: 150), 1)
+        XCTAssertEqual(row.insertionIndex(at: 350), 2)
+        XCTAssertEqual(row.insertionX(at: 1), 204)
+        // Alineada a la derecha: «a» empieza en 312.
+        row.alignment = .trailing
+        XCTAssertEqual(row.insertionIndex(at: 150), 0)
+        XCTAssertEqual(row.insertionX(at: 0), 308)
+    }
+
+    func testImageDropTargetDependsOnPointer() {
+        let image = photo("a")
+        let text = Block(.text(TextContent()))
+        let row = Block(.images(ImageRow(items: [image, photo("b")], alignment: .leading)))
+        var entry = Entry()
+        entry.blocks = [text, row]
+        let rowWidth = Page.width + 2 * Page.gutter
+        let frames = [
+            text.id: CGRect(x: 0, y: 0, width: rowWidth, height: 100),
+            row.id: CGRect(x: 0, y: 120, width: rowWidth, height: 100),
+        ]
+        // `x` se mide desde el borde izquierdo de la columna de contenido.
+        func target(_ x: CGFloat, _ y: CGFloat) -> ImageDropTarget {
+            entry.imageDropTarget(for: image.id, at: CGPoint(x: Page.gutter + x, y: y), frames: frames)
+        }
+        XCTAssertEqual(target(20, 50), .beside(text.id, .leading))
+        XCTAssertEqual(target(700, 50), .beside(text.id, .trailing))
+        XCTAssertEqual(target(360, 30), .gap(0))
+        XCTAssertEqual(target(360, 80), .gap(1))
+        XCTAssertEqual(target(350, 170), .row(row.id, index: 2))
+        XCTAssertEqual(target(350, 125), .gap(1), "el borde de arriba de una fila suelta entre bloques")
+        XCTAssertEqual(target(350, 260), .gap(2))
+
+        entry.blocks[0].content = .text(TextContent(sideImage: SideImage(item: photo("c"), side: .leading)))
+        XCTAssertEqual(target(20, 80), .gap(1), "un párrafo que ya tiene imagen no admite otra")
+    }
+
+    func testMovingImagesBetweenRowsGapsAndText() throws {
+        let a = photo("a"), b = photo("b"), c = photo("c", width: 600, height: 300)
+        let text = Block(.text(TextContent()))
+        let row = Block(.images(ImageRow(items: [a, b])))
+        let single = Block(.images(ImageRow(items: [c])))
+        var entry = Entry()
+        entry.blocks = [text, row, single]
+
+        // La única imagen de una fila pasa al lado del texto: encoge y su fila desaparece.
+        entry.moveImage(c.id, to: .beside(text.id, .trailing))
+        XCTAssertEqual(entry.blocks.map(\.id), [text.id, row.id])
+        guard case .text(let wrapped) = entry.blocks[0].content else { return XCTFail("debería ser texto") }
+        let side = try XCTUnwrap(wrapped.sideImage)
+        XCTAssertEqual(side.side, .trailing)
+        XCTAssertEqual(CGSize(width: side.item.width, height: side.item.height), CGSize(width: SideImage.maxWidth, height: SideImage.maxWidth / 2))
+        XCTAssertEqual(entry.referencedFiles, ["a", "b", "c"], "la imagen junto al texto no se borra al abrir la app")
+
+        entry.moveImage(a.id, to: .row(row.id, index: 2))
+        XCTAssertEqual(rowFiles(entry.blocks[1]), ["b", "a"], "reordenar dentro de la misma fila")
+
+        entry.moveImage(c.id, to: .row(row.id, index: 0))
+        XCTAssertEqual(rowFiles(entry.blocks[1]), ["c", "b", "a"])
+        XCTAssertEqual(entry.blocks[0].content, .text(TextContent()), "el texto se queda sin imagen")
+
+        entry.moveImage(b.id, to: .gap(0))
+        XCTAssertEqual(entry.blocks.map(rowFiles), [["b"], [], ["c", "a"]])
+    }
+
+    // MARK: - Deshacer
+
+    func testHistoryUndoesAndRedoesGroupedChanges() {
+        let history = EntryHistory()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        var entry = Entry()
+        // Como el editor: cada cambio de la entrada, también los de deshacer, pasa por `record`.
+        func change(at seconds: TimeInterval, _ edit: (inout Entry) -> Void) {
+            let old = entry
+            edit(&entry)
+            history.record(old, becoming: entry, at: start + seconds)
+        }
+        func title(_ title: String, at seconds: TimeInterval) {
+            change(at: seconds) { $0.title = title }
+        }
+        title("H", at: 0)
+        title("Ho", at: 0.3)
+        title("Hola", at: 0.6)
+        title("Hola mundo", at: 3)
+        XCTAssertFalse(history.canRedo)
+
+        change(at: 10) { history.undo(&$0) }
+        XCTAssertEqual(entry.title, "Hola", "lo escrito seguido se deshace de una vez")
+        change(at: 11) { history.undo(&$0) }
+        XCTAssertEqual(entry.title, "")
+        XCTAssertFalse(history.canUndo)
+
+        change(at: 12) { history.redo(&$0) }
+        XCTAssertEqual(entry.title, "Hola")
+        XCTAssertTrue(history.canRedo)
+        title("Adiós", at: 12.2)
+        XCTAssertFalse(history.canRedo, "un cambio nuevo borra lo que se podía rehacer")
+        change(at: 13) { history.undo(&$0) }
+        XCTAssertEqual(entry.title, "Hola")
     }
 
     // MARK: - Tabla

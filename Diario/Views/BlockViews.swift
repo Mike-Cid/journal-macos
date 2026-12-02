@@ -6,20 +6,39 @@ struct TextBlockView: View {
     @Environment(\.isEditingEntry) private var isEditing
     @Binding var content: TextContent
     let id: UUID
+    let entryID: UUID
     @Binding var focusRequest: UUID?
+    let onAction: (BlockAction) -> Void
+    let onImageDrag: (ImageItem, CGPoint?) -> Void
 
     private var isQuote: Bool { content.style == .quote }
 
+    /// Lo que la imagen del lado izquierdo le quita al texto.
+    private var leadingInset: CGFloat {
+        guard let side = content.sideImage, side.side == .leading else { return 0 }
+        return side.item.width + SideImage.gap
+    }
+
     var body: some View {
-        RichTextEditor(text: $content.text, baseFont: content.style.nsFont, focusRequest: $focusRequest, id: id, isEditable: isEditing)
+        RichTextEditor(
+            text: $content.text,
+            baseFont: content.style.nsFont,
+            focusRequest: $focusRequest,
+            id: id,
+            isEditable: isEditing,
+            sideImage: content.sideImage
+        )
             .overlay(alignment: .topLeading) {
                 if content.text.characters.isEmpty, isEditing {
                     Text("Escribe aquí…")
                         .font(content.style.font)
                         .foregroundStyle(.tertiary)
-                        .padding(.leading, 5)
+                        .padding(.leading, 5 + leadingInset)
                         .allowsHitTesting(false)
                 }
+            }
+            .overlay(alignment: content.sideImage?.side == .trailing ? .topTrailing : .topLeading) {
+                if let side = content.sideImage { sideImage(side) }
             }
             .padding(.leading, isQuote ? 14 : 0)
             .overlay(alignment: .leading) {
@@ -28,16 +47,29 @@ struct TextBlockView: View {
                 }
             }
     }
+
+    private func sideImage(_ side: SideImage) -> some View {
+        ResizableImage(
+            item: Binding(get: { content.sideImage?.item ?? side.item }, set: { content.sideImage?.item = $0 }),
+            entryID: entryID,
+            maxWidth: SideImage.maxWidth,
+            horizontalFactor: 1,
+            onMove: { onImageDrag(side.item, $0) }
+        ) {
+            Button("Usar como portada", systemImage: "photo.artframe") { onAction(.useAsCover(side.item.file)) }
+            Button("Quitar imagen", systemImage: "trash", role: .destructive) { content.sideImage = nil }
+        }
+    }
 }
 
 // MARK: - Imágenes
 
 struct ImageRowView: View {
     @Environment(JournalStore.self) private var store
-    @Environment(\.isEditingEntry) private var isEditing
     @Binding var row: ImageRow
     let entryID: UUID
     let onAction: (BlockAction) -> Void
+    let onImageDrag: (ImageItem, CGPoint?) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: Page.imageSpacing) {
@@ -47,10 +79,10 @@ struct ImageRowView: View {
                     entryID: entryID,
                     maxWidth: row.maxWidth(for: item.id),
                     // En una fila centrada el borde solo se mueve la mitad de lo que crece la imagen.
-                    horizontalFactor: row.alignment == .center ? 2 : 1
-                )
-                .contextMenu {
-                    if isEditing { menu(for: item) }
+                    horizontalFactor: row.alignment == .center ? 2 : 1,
+                    onMove: { onImageDrag(item, $0) }
+                ) {
+                    menu(for: item)
                 }
             }
         }
@@ -105,41 +137,71 @@ struct ImageRowView: View {
 }
 
 /// Imagen con tiradores: los lados recortan y la esquina escala.
-struct ResizableImage: View {
-    @Environment(JournalStore.self) private var store
+/// Un clic abre su encuadre y arrastrándola se lleva a otro sitio de la entrada.
+struct ResizableImage<MenuItems: View>: View {
     @Environment(\.isEditingEntry) private var isEditing
     @Binding var item: ImageItem
     let entryID: UUID
     let maxWidth: Double
     let horizontalFactor: Double
+    /// Posición del puntero (en el espacio `BlockRow.coordinateSpace`) al arrastrar la imagen; `nil` al soltarla.
+    let onMove: (CGPoint?) -> Void
+    /// Opciones propias de donde está la imagen, tras «Ajustar encuadre…» en su menú contextual.
+    @ViewBuilder let menu: () -> MenuItems
     @State private var isHovering = false
     @State private var dragStart: CGSize?
+    @State private var isMoving = false
+    @State private var isFraming = false
 
     var body: some View {
-        StoredImage(file: item.file, entryID: entryID) { image in
-            if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Rectangle().fill(.quaternary)
+        FramedImage(file: item.file, framing: item.framing ?? Framing(), entryID: entryID)
+            .frame(width: item.width, height: item.height)
+            .clipShape(.rect(cornerRadius: 10))
+            .opacity(isMoving ? 0.35 : 1)
+            .contentShape(.rect)
+            .gesture(moveGesture, isEnabled: isEditing)
+            .onTapGesture { if isEditing { isFraming = true } }
+            .help(isEditing ? LocalizedStringKey("Haz clic para ajustar el encuadre o arrástrala para moverla") : "")
+            .overlay {
+                if isEditing, isHovering || dragStart != nil {
+                    RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 2)
+                    handle(.right, alignment: .trailing, width: 6, height: 40)
+                        .pointerStyle(.frameResize(position: .trailing))
+                    handle(.bottom, alignment: .bottom, width: 40, height: 6)
+                        .pointerStyle(.frameResize(position: .bottom))
+                    handle(.corner, alignment: .bottomTrailing, width: 14, height: 14)
+                        .pointerStyle(.frameResize(position: .bottomTrailing))
+                }
             }
-        }
-        .frame(width: item.width, height: item.height)
-        .clipShape(.rect(cornerRadius: 10))
-        .contentShape(.rect)
-        .overlay {
-            if isEditing, isHovering || dragStart != nil {
-                RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 2)
-                handle(.right, alignment: .trailing, width: 6, height: 40)
-                    .pointerStyle(.frameResize(position: .trailing))
-                handle(.bottom, alignment: .bottom, width: 40, height: 6)
-                    .pointerStyle(.frameResize(position: .bottom))
-                handle(.corner, alignment: .bottomTrailing, width: 14, height: 14)
-                    .pointerStyle(.frameResize(position: .bottomTrailing))
+            .onHover { isHovering = $0 }
+            .contextMenu {
+                if isEditing {
+                    Button("Ajustar encuadre…", systemImage: "crop") { isFraming = true }
+                    menu()
+                }
             }
-        }
-        .onHover { isHovering = $0 }
+            .sheet(isPresented: $isFraming) {
+                FramingEditor(
+                    file: item.file,
+                    framing: item.framing ?? Framing(),
+                    aspectRatio: item.width / item.height,
+                    entryID: entryID,
+                    title: "Encuadra la imagen",
+                    message: "Arrastra la imagen para moverla y usa el zoom."
+                ) { item.framing = $0 }
+            }
+    }
+
+    private var moveGesture: some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(BlockRow.coordinateSpace))
+            .onChanged { value in
+                isMoving = true
+                onMove(value.location)
+            }
+            .onEnded { _ in
+                isMoving = false
+                onMove(nil)
+            }
     }
 
     private func handle(_ handle: ResizeHandle, alignment: Alignment, width: CGFloat, height: CGFloat) -> some View {

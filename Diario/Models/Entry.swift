@@ -43,7 +43,11 @@ struct Entry: Codable, Identifiable, Equatable {
     var referencedFiles: Set<String> {
         var files: Set<String> = []
         for block in blocks {
-            if case .images(let row) = block.content { files.formUnion(row.items.map(\.file)) }
+            switch block.content {
+            case .images(let row): files.formUnion(row.items.map(\.file))
+            case .text(let text): if let side = text.sideImage { files.insert(side.item.file) }
+            case .table: break
+            }
         }
         if let cover { files.insert(cover.file) }
         return files
@@ -82,17 +86,32 @@ struct Place: Codable, Identifiable, Equatable {
     var hasCoordinate: Bool { latitude != nil && longitude != nil }
 }
 
+/// Encuadre de una imagen dentro de su marco, elegido por el usuario.
+struct Framing: Codable, Equatable {
+    static let zoomRange: ClosedRange<Double> = 1...5
+
+    var zoom: Double = 1
+    /// Desplazamiento normalizado: -1 y 1 son los bordes de la imagen.
+    var offsetX: Double = 0
+    var offsetY: Double = 0
+}
+
 /// Portada: una imagen más el encuadre exacto elegido por el usuario.
 struct Cover: Codable, Equatable {
     /// Proporción (ancho / alto) con la que se muestra siempre la portada.
     static let aspectRatio: CGFloat = 16 / 10
-    static let zoomRange: ClosedRange<Double> = 1...5
 
     var file: String
     var zoom: Double = 1
     /// Desplazamiento normalizado: -1 y 1 son los bordes de la imagen.
     var offsetX: Double = 0
     var offsetY: Double = 0
+
+    /// El encuadre va en campos sueltos para seguir leyendo las portadas ya guardadas.
+    var framing: Framing {
+        get { Framing(zoom: zoom, offsetX: offsetX, offsetY: offsetY) }
+        set { (zoom, offsetX, offsetY) = (newValue.zoom, newValue.offsetX, newValue.offsetY) }
+    }
 }
 
 struct Block: Codable, Identifiable, Equatable {
@@ -111,9 +130,16 @@ struct Block: Codable, Identifiable, Equatable {
 
     /// Copia con identificadores nuevos (los ficheros de imagen se comparten).
     func duplicated() -> Block {
-        guard case .images(var row) = content else { return Block(content) }
-        for index in row.items.indices { row.items[index].id = UUID() }
-        return Block(.images(row))
+        switch content {
+        case .images(var row):
+            for index in row.items.indices { row.items[index].id = UUID() }
+            return Block(.images(row))
+        case .text(var text):
+            text.sideImage?.item.id = UUID()
+            return Block(.text(text))
+        case .table:
+            return Block(content)
+        }
     }
 }
 
@@ -150,6 +176,23 @@ enum TextStyle: String, Codable, CaseIterable, Identifiable {
 struct TextContent: Codable, Equatable {
     var style: TextStyle = .body
     @CodableConfiguration(from: \.swiftUI) var text = AttributedString()
+    var sideImage: SideImage?
+}
+
+/// Lado de un párrafo en el que va una imagen.
+enum ImageSide: String, Codable {
+    case leading, trailing
+}
+
+/// Imagen a un lado de un párrafo: el texto fluye a su lado y sigue por debajo a todo el ancho.
+struct SideImage: Codable, Equatable {
+    /// Ancho máximo, para que al texto le quede sitio al lado.
+    static let maxWidth: Double = Page.width * 0.6
+    /// Separación entre la imagen y el texto.
+    static let gap: Double = 16
+
+    var item: ImageItem
+    var side: ImageSide
 }
 
 enum RowAlignment: String, Codable, CaseIterable, Identifiable {
@@ -190,6 +233,8 @@ struct ImageItem: Codable, Identifiable, Equatable {
     var file: String
     var width: Double
     var height: Double
+    /// Sin encuadre elegido, la imagen se centra rellenando el marco.
+    var framing: Framing?
 
     /// Imagen que conserva su proporción y no supera `maxWidth`.
     init(file: String, naturalSize: CGSize, maxWidth: Double) {
@@ -215,6 +260,13 @@ struct ImageItem: Codable, Identifiable, Equatable {
             width = start.width * scale
             height = start.height * scale
         }
+    }
+
+    /// Encoge la imagen, sin deformarla, para que no pase de `maxWidth`.
+    mutating func shrink(toFit maxWidth: Double) {
+        guard width > maxWidth else { return }
+        height *= maxWidth / width
+        width = maxWidth
     }
 }
 
@@ -244,6 +296,32 @@ struct ImageRow: Codable, Equatable {
         for index in items.indices {
             items[index].width *= factor
             items[index].height *= factor
+        }
+    }
+
+    /// Hueco de la fila (de 0 a `items.count`) más cercano a `x`, medido desde el borde izquierdo de la página.
+    func insertionIndex(at x: Double) -> Int {
+        var minX = leadingInset
+        for (index, item) in items.enumerated() {
+            if x < minX + item.width / 2 { return index }
+            minX += item.width + Page.imageSpacing
+        }
+        return items.count
+    }
+
+    /// Centro del hueco `index`, medido desde el borde izquierdo de la página.
+    func insertionX(at index: Int) -> Double {
+        let before = items.prefix(index)
+        return leadingInset + before.map(\.width).reduce(0, +) + Double(before.count) * Page.imageSpacing - Page.imageSpacing / 2
+    }
+
+    /// Distancia del borde izquierdo de la página a la primera imagen.
+    private var leadingInset: Double {
+        let free = Page.width - items.map(\.width).reduce(0, +) - spacing
+        switch alignment {
+        case .leading: return 0
+        case .center: return free / 2
+        case .trailing: return free
         }
     }
 }

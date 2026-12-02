@@ -1,7 +1,7 @@
 import CoreGraphics
 
-/// Geometría de una portada: cómo de grande se pinta la imagen dentro del marco
-/// y cuánto se puede desplazar en cada eje sin dejar huecos.
+/// Geometría de una imagen encuadrada (la portada o una de la página): cómo de grande
+/// se pinta dentro del marco y cuánto se puede desplazar en cada eje sin dejar huecos.
 struct CoverLayout {
     let imageSize: CGSize
     let overflow: CGSize
@@ -20,8 +20,8 @@ struct CoverLayout {
         )
     }
 
-    func translation(for cover: Cover) -> CGSize {
-        CGSize(width: cover.offsetX * overflow.width, height: cover.offsetY * overflow.height)
+    func translation(for framing: Framing) -> CGSize {
+        CGSize(width: framing.offsetX * overflow.width, height: framing.offsetY * overflow.height)
     }
 
     /// Desplazamiento normalizado resultante de arrastrar la imagen `drag` puntos.

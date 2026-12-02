@@ -115,6 +115,9 @@ struct HomeView: View {
                                     pendingDelete = entry
                                 }
                             }
+                            // La rejilla perezosa no repinta una tarjeta que cambia de mes;
+                            // con el mes en su identidad se crea de nuevo en su sección.
+                            .id("\(section.id)/\(entry.id)")
                         }
                     } header: {
                         Text(section.id.formatted(.dateTime.month(.wide).year()).capitalizedFirst)
@@ -210,7 +213,7 @@ struct EntryThumbnail: View {
 
     var body: some View {
         if let cover = entry.cover {
-            CoverView(cover: cover, entryID: entry.id, maxPixel: Self.pixels)
+            FramedImage(file: cover.file, framing: cover.framing, entryID: entry.id, maxPixel: Self.pixels)
         } else {
             GeometryReader { proxy in
                 ZStack {

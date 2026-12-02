@@ -14,6 +14,7 @@ struct DiarioApp: App {
         }
         .defaultSize(width: 1100, height: 780)
         .commands {
+            CommandGroup(replacing: .undoRedo) { UndoCommands() }
             CommandMenu("Formato") {
                 Button("Negrita") { NSApp.sendAction(#selector(RichTextView.toggleBold(_:)), to: nil, from: nil) }
                     .keyboardShortcut("b")
@@ -38,6 +39,20 @@ struct DiarioApp: App {
                     .disabled(!session.isUnlocked)
             }
         }
+    }
+}
+
+/// ⌘Z y ⌘Y deshacen y rehacen cualquier cambio de la entrada abierta.
+private struct UndoCommands: View {
+    @FocusedValue(\.entryUndo) private var entryUndo
+
+    var body: some View {
+        Button("Deshacer") { entryUndo?.undo() }
+            .keyboardShortcut("z")
+            .disabled(entryUndo?.canUndo != true)
+        Button("Rehacer") { entryUndo?.redo() }
+            .keyboardShortcut("y")
+            .disabled(entryUndo?.canRedo != true)
     }
 }
 

@@ -13,10 +13,13 @@ struct EntryEditorView: View {
     @State private var coverImport = ImageImportRequest()
     @State private var insertImport = ImageImportRequest()
     @State private var choosingImageSource = false
+    @State private var showingCoverOptions = false
     @State private var frames: [UUID: CGRect] = [:]
     @State private var draggedBlock: UUID?
     @State private var dropIndex: Int?
+    @State private var imageDrag: ImageDrag?
     @State private var focusRequest: UUID?
+    @State private var history = EntryHistory()
 
     private static let blockSpacing: CGFloat = 14
 
@@ -61,11 +64,27 @@ struct EntryEditorView: View {
         }
         .sheet(isPresented: $editingCover) {
             if let cover = entry.cover {
-                CoverEditor(cover: cover, entryID: entry.id) { entry.cover = $0 }
+                FramingEditor(
+                    file: cover.file,
+                    framing: cover.framing,
+                    aspectRatio: Cover.aspectRatio,
+                    entryID: entry.id,
+                    title: "Encuadra la portada",
+                    message: "Arrastra la imagen para moverla y usa el zoom. Así se verá en la página principal y en la entrada."
+                ) { entry.cover?.framing = $0 }
             }
         }
         .deleteConfirmation(for: $pendingDelete) { session.path.removeAll() }
-        .onChange(of: entry) { store.update(entry) }
+        .onChange(of: entry) { old, new in
+            history.record(old, becoming: new)
+            store.update(new)
+        }
+        .focusedSceneValue(\.entryUndo, EntryUndo(
+            canUndo: isEditing && history.canUndo,
+            canRedo: isEditing && history.canRedo,
+            undo: { history.undo(&entry) },
+            redo: { history.redo(&entry) }
+        ))
         .onDisappear { store.flush() }
         .onChange(of: isEditing) { store.flush() }
         .task {
@@ -82,27 +101,29 @@ struct EntryEditorView: View {
     private var coverSection: some View {
         Group {
             if let cover = entry.cover {
-                CoverView(cover: cover, entryID: entry.id)
+                FramedImage(file: cover.file, framing: cover.framing, entryID: entry.id)
                     .aspectRatio(Cover.aspectRatio, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 20))
                     .overlay(alignment: .bottomTrailing) {
                         if isEditing {
-                            Menu("Portada", systemImage: "crop") {
-                                Button("Ajustar encuadre…", systemImage: "crop") { editingCover = true }
-                                Menu("Cambiar imagen") { ImageSourceButtons(request: $coverImport) }
-                                Button("Quitar portada", systemImage: "trash", role: .destructive) { entry.cover = nil }
+                            coverButton("Portada", systemImage: "crop") {
+                                Button("Ajustar encuadre…", systemImage: "crop") { closePopovers { editingCover = true } }
+                                Text("Cambiar imagen")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                imageSourceOptions($coverImport)
+                                Divider()
+                                Button("Quitar portada", systemImage: "trash", role: .destructive) {
+                                    closePopovers { entry.cover = nil }
+                                }
                             }
-                            .buttonStyle(.glass)
-                            .fixedSize()
                             .padding(12)
                         }
                     }
             } else if isEditing {
-                Menu("Añadir portada", systemImage: "photo.badge.plus") {
-                    ImageSourceButtons(request: $coverImport)
+                coverButton("Añadir portada", systemImage: "photo.badge.plus") {
+                    imageSourceOptions($coverImport)
                 }
-                .buttonStyle(.glass)
-                .fixedSize()
             }
         }
         .imageImporter($coverImport, entryID: entry.id, allowsMultiple: false) { files in
@@ -110,6 +131,22 @@ struct EntryEditorView: View {
             entry.cover = Cover(file: file)
             editingCover = true
         }
+    }
+
+    /// Un botón normal (no un `Menu`) que abre sus opciones en un popover, para que tenga
+    /// el mismo cristal que los de la barra inferior y se lea bien sobre la portada.
+    private func coverButton(
+        _ title: LocalizedStringKey,
+        systemImage: String,
+        @ViewBuilder options: () -> some View
+    ) -> some View {
+        let options = options()
+        return Button(title, systemImage: systemImage) { showingCoverOptions = true }
+            .buttonStyle(.glass)
+            .labelStyle(.titleAndIcon)
+            .controlSize(.large)
+            .fixedSize()
+            .popover(isPresented: $showingCoverOptions, arrowEdge: .top) { popoverOptions { options } }
     }
 
     private var header: some View {
@@ -191,7 +228,8 @@ struct EntryEditorView: View {
                     canMergeAbove: index > 0 && entry.blocks[index - 1].content.isImages,
                     focusRequest: $focusRequest,
                     onAction: { perform($0, on: block.id) },
-                    onDrag: { drag(block.id, to: $0) }
+                    onDrag: { drag(block.id, to: $0) },
+                    onImageDrag: { dragImage($0, to: $1) }
                 )
                 .opacity(draggedBlock == block.id ? 0.35 : 1)
                 .onGeometryChange(for: CGRect.self) { proxy in
@@ -209,6 +247,7 @@ struct EntryEditorView: View {
                 }
             }
         }
+        .overlay { imageDragOverlay }
         .coordinateSpace(.named(BlockRow.coordinateSpace))
     }
 
@@ -218,6 +257,49 @@ struct EntryEditorView: View {
             .frame(width: Page.width, height: 3)
     }
 
+    /// Miniatura que sigue al puntero y marca de dónde caerá la imagen que se arrastra.
+    /// Los huecos entre bloques usan `dropIndicator`.
+    @ViewBuilder
+    private var imageDragOverlay: some View {
+        if let imageDrag {
+            let item = imageDrag.item
+            ZStack {
+                switch imageDrag.target {
+                case .gap:
+                    EmptyView()
+                case .row(let blockID, let index):
+                    if let frame = frames[blockID],
+                       case .images(let row)? = entry.blocks.first(where: { $0.id == blockID })?.content {
+                        Capsule()
+                            .fill(.tint)
+                            .frame(width: 3, height: frame.height)
+                            .position(x: frame.minX + Page.gutter + row.insertionX(at: index), y: frame.midY)
+                    }
+                case .beside(let blockID, let side):
+                    if let frame = frames[blockID] {
+                        let width = min(item.width, SideImage.maxWidth)
+                        let height = item.height * width / item.width
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(.tint.opacity(0.15))
+                            .strokeBorder(.tint, lineWidth: 2)
+                            .frame(width: width, height: height)
+                            .position(
+                                x: frame.minX + Page.gutter + (side == .leading ? width / 2 : Page.width - width / 2),
+                                y: frame.minY + height / 2
+                            )
+                    }
+                }
+                let scale = min(1, 160 / item.width)
+                FramedImage(file: item.file, framing: item.framing ?? Framing(), entryID: entry.id)
+                    .frame(width: item.width * scale, height: item.height * scale)
+                    .clipShape(.rect(cornerRadius: 8))
+                    .shadow(radius: 8, y: 4)
+                    .position(imageDrag.location)
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
     private var insertBar: some View {
         GlassEffectContainer {
             HStack(spacing: 8) {
@@ -225,13 +307,7 @@ struct EntryEditorView: View {
                 // Un botón normal (no un `Menu`) para que tenga el mismo cristal que los otros dos.
                 Button("Imagen", systemImage: "photo") { choosingImageSource = true }
                     .popover(isPresented: $choosingImageSource, arrowEdge: .top) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Button("Desde Fotos…", systemImage: "photo.on.rectangle") { chooseImageSource(\.showPhotos) }
-                            Button("Desde un archivo…", systemImage: "folder") { chooseImageSource(\.showFiles) }
-                        }
-                        .buttonStyle(.plain)
-                        .labelStyle(.titleAndIcon)
-                        .padding(14)
+                        popoverOptions { imageSourceOptions($insertImport) }
                     }
                 Button("Tabla", systemImage: "tablecells") { append([Block(.table(TableContent()))]) }
             }
@@ -245,10 +321,26 @@ struct EntryEditorView: View {
         }
     }
 
-    /// Cierra el popover y, ya cerrado, abre el selector elegido.
-    private func chooseImageSource(_ source: WritableKeyPath<ImageImportRequest, Bool>) {
+    private func popoverOptions(@ViewBuilder _ options: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10, content: options)
+            .buttonStyle(.plain)
+            .labelStyle(.titleAndIcon)
+            .padding(14)
+    }
+
+    /// Los dos orígenes de imagen; al elegir uno se abre su selector en `request`.
+    private func imageSourceOptions(_ request: Binding<ImageImportRequest>) -> some View {
+        Group {
+            Button("Desde Fotos…", systemImage: "photo.on.rectangle") { closePopovers { request.wrappedValue.showPhotos = true } }
+            Button("Desde un archivo…", systemImage: "folder") { closePopovers { request.wrappedValue.showFiles = true } }
+        }
+    }
+
+    /// Cierra los popovers y, ya cerrados, hace `action` (abrir un selector o una hoja).
+    private func closePopovers(then action: @escaping () -> Void) {
         choosingImageSource = false
-        DispatchQueue.main.async { insertImport[keyPath: source] = true }
+        showingCoverOptions = false
+        DispatchQueue.main.async(execute: action)
     }
 
     private func binding(for block: Block) -> Binding<Block> {
@@ -317,11 +409,43 @@ struct EntryEditorView: View {
         draggedBlock = id
         dropIndex = entry.blocks.count { (frames[$0.id]?.midY ?? .infinity) < y }
     }
+
+    /// Sigue a la imagen arrastrada hasta `location`; `nil` significa que se ha soltado.
+    private func dragImage(_ item: ImageItem, to location: CGPoint?) {
+        guard let location else {
+            if let imageDrag { entry.moveImage(imageDrag.item.id, to: imageDrag.target) }
+            imageDrag = nil
+            dropIndex = nil
+            return
+        }
+        let target = entry.imageDropTarget(for: item.id, at: location, frames: frames)
+        imageDrag = ImageDrag(item: item, location: location, target: target)
+        if case .gap(let index) = target { dropIndex = index } else { dropIndex = nil }
+    }
+}
+
+/// Imagen que se está arrastrando por la entrada.
+private struct ImageDrag {
+    let item: ImageItem
+    var location: CGPoint
+    var target: ImageDropTarget
 }
 
 extension EnvironmentValues {
     /// `false` mientras la entrada está bloqueada: los bloques se pueden leer pero no cambiar.
     @Entry var isEditingEntry = true
+}
+
+/// Lo que necesitan «Deshacer» y «Rehacer» del menú Edición de la entrada abierta.
+struct EntryUndo {
+    let canUndo: Bool
+    let canRedo: Bool
+    let undo: () -> Void
+    let redo: () -> Void
+}
+
+extension FocusedValues {
+    @Entry var entryUndo: EntryUndo?
 }
 
 /// Qué se está haciendo en el selector de lugares.

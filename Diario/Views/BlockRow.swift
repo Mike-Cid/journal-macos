@@ -42,6 +42,8 @@ struct BlockRow: View {
     let onAction: (BlockAction) -> Void
     /// Posición vertical del arrastre en el espacio `blocks`; `nil` al soltar.
     let onDrag: (CGFloat?) -> Void
+    /// Imagen que se arrastra y posición del puntero en el espacio `blocks`; `nil` al soltarla.
+    let onImageDrag: (ImageItem, CGPoint?) -> Void
 
     @State private var isHovering = false
     @State private var addToRow = ImageImportRequest()
@@ -75,13 +77,17 @@ struct BlockRow: View {
             TextBlockView(
                 content: Binding(get: { text }, set: { block.content = .text($0) }),
                 id: block.id,
-                focusRequest: $focusRequest
+                entryID: entryID,
+                focusRequest: $focusRequest,
+                onAction: onAction,
+                onImageDrag: onImageDrag
             )
         case .images(let row):
             ImageRowView(
                 row: Binding(get: { row }, set: { block.content = .images($0) }),
                 entryID: entryID,
-                onAction: onAction
+                onAction: onAction,
+                onImageDrag: onImageDrag
             )
         case .table(let table):
             TableBlockView(table: Binding(get: { table }, set: { block.content = .table($0) }))

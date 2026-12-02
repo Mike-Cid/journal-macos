@@ -51,6 +51,16 @@
         }
       }
     },
+    "Arrastra la imagen para moverla y usa el zoom.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag the image to move it and use the zoom."
+          }
+        }
+      }
+    },
     "Arrastra la imagen para moverla y usa el zoom. Así se verá en la página principal y en la entrada.": {
       "localizations": {
         "en": {
@@ -361,6 +371,16 @@
         }
       }
     },
+    "Deshacer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        }
+      }
+    },
     "Diario": {
       "localizations": {
         "en": {
@@ -491,6 +511,16 @@
         }
       }
     },
+    "Encuadra la imagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame the Image"
+          }
+        }
+      }
+    },
     "Encuadra la portada": {
       "localizations": {
         "en": {
@@ -577,6 +607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Format"
+          }
+        }
+      }
+    },
+    "Haz clic para ajustar el encuadre o arrástrala para moverla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click to adjust the framing or drag to move it"
           }
         }
       }
@@ -1057,6 +1097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove Last Row"
+          }
+        }
+      }
+    },
+    "Rehacer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redo"
           }
         }
       }

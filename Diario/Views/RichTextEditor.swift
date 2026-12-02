@@ -11,6 +11,8 @@ struct RichTextEditor: NSViewRepresentable {
     let id: UUID
     /// Con la entrada bloqueada el texto se puede seleccionar y copiar, pero no cambiar.
     var isEditable = true
+    /// Imagen a un lado: el texto le deja hueco arriba y fluye a su lado.
+    var sideImage: SideImage?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -22,7 +24,8 @@ struct RichTextEditor: NSViewRepresentable {
         view.drawsBackground = false
         view.isRichText = true
         view.importsGraphics = false
-        view.allowsUndo = true
+        // Deshacer lo lleva `EntryHistory` para toda la entrada, no cada texto por su cuenta.
+        view.allowsUndo = false
         view.usesFontPanel = false
         view.isContinuousSpellCheckingEnabled = true
         view.isVerticallyResizable = false
@@ -46,6 +49,9 @@ struct RichTextEditor: NSViewRepresentable {
             coordinator.shownText = text
             coordinator.shownFont = baseFont
         }
+        if let container = view.textContainer, container.containerSize.width.isFinite {
+            container.exclusionPaths = exclusionPaths(width: container.containerSize.width)
+        }
         if focusRequest == id {
             DispatchQueue.main.async {
                 view.window?.makeFirstResponder(view)
@@ -59,9 +65,18 @@ struct RichTextEditor: NSViewRepresentable {
               let container = view.textContainer, let layout = view.layoutManager
         else { return nil }
         container.containerSize = NSSize(width: width, height: .greatestFiniteMagnitude)
+        container.exclusionPaths = exclusionPaths(width: width)
         layout.ensureLayout(for: container)
-        let height = max(layout.usedRect(for: container).height, layout.defaultLineHeight(for: baseFont))
+        let height = max(layout.usedRect(for: container).height, layout.defaultLineHeight(for: baseFont), sideImage?.item.height ?? 0)
         return CGSize(width: width, height: ceil(height))
+    }
+
+    /// El hueco de la imagen del lado, con su separación, en coordenadas del texto.
+    private func exclusionPaths(width: CGFloat) -> [NSBezierPath] {
+        guard let sideImage else { return [] }
+        let size = CGSize(width: sideImage.item.width + SideImage.gap, height: sideImage.item.height + SideImage.gap / 2)
+        let x = sideImage.side == .leading ? 0 : width - size.width
+        return [NSBezierPath(rect: CGRect(origin: CGPoint(x: x, y: 0), size: size))]
     }
 
     @MainActor

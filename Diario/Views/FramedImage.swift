@@ -1,20 +1,21 @@
 import SwiftUI
 
-/// Pinta una portada con su encuadre. El contenedor decide el tamaño.
-struct CoverView: View {
-    let cover: Cover
+/// Pinta una imagen con su encuadre. El contenedor decide el tamaño.
+struct FramedImage: View {
+    let file: String
+    var framing = Framing()
     let entryID: UUID
     var maxPixel = JournalStore.pagePixels
 
     var body: some View {
         GeometryReader { proxy in
-            StoredImage(file: cover.file, entryID: entryID, maxPixel: maxPixel) { image in
+            StoredImage(file: file, entryID: entryID, maxPixel: maxPixel) { image in
                 if let image {
-                    let layout = CoverLayout(image: image.size, frame: proxy.size, zoom: cover.zoom)
+                    let layout = CoverLayout(image: image.size, frame: proxy.size, zoom: framing.zoom)
                     Image(nsImage: image)
                         .resizable()
                         .frame(width: layout.imageSize.width, height: layout.imageSize.height)
-                        .offset(layout.translation(for: cover))
+                        .offset(layout.translation(for: framing))
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .clipped()
                 } else {
@@ -25,33 +26,51 @@ struct CoverView: View {
     }
 }
 
-/// Hoja para elegir el encuadre exacto de la portada: arrastrar y hacer zoom.
-struct CoverEditor: View {
+/// Hoja para elegir el encuadre exacto de una imagen: arrastrar y hacer zoom.
+struct FramingEditor: View {
     @Environment(JournalStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var draft: Cover
+    @State private var draft: Framing
     @State private var dragStart: CGPoint?
+    let file: String
     let entryID: UUID
-    let onSave: (Cover) -> Void
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    let onSave: (Framing) -> Void
+    /// Marco con la proporción de la imagen, lo más grande que quepa en `maxFrame`.
+    private let frameSize: CGSize
 
-    private static let frameSize = CGSize(width: 640, height: 640 / Cover.aspectRatio)
+    private static let maxFrame = CGSize(width: 640, height: 480)
 
-    init(cover: Cover, entryID: UUID, onSave: @escaping (Cover) -> Void) {
-        _draft = State(initialValue: cover)
+    init(
+        file: String,
+        framing: Framing,
+        aspectRatio: CGFloat,
+        entryID: UUID,
+        title: LocalizedStringKey,
+        message: LocalizedStringKey,
+        onSave: @escaping (Framing) -> Void
+    ) {
+        _draft = State(initialValue: framing)
+        self.file = file
         self.entryID = entryID
+        self.title = title
+        self.message = message
         self.onSave = onSave
+        let width = min(Self.maxFrame.width, Self.maxFrame.height * aspectRatio)
+        frameSize = CGSize(width: width, height: width / aspectRatio)
     }
 
     var body: some View {
         VStack(spacing: 18) {
-            Text("Encuadra la portada")
+            Text(title)
                 .font(.title2.bold())
-            Text("Arrastra la imagen para moverla y usa el zoom. Así se verá en la página principal y en la entrada.")
+            Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
-            CoverView(cover: draft, entryID: entryID)
-                .frame(width: Self.frameSize.width, height: Self.frameSize.height)
+            FramedImage(file: file, framing: draft, entryID: entryID)
+                .frame(width: frameSize.width, height: frameSize.height)
                 .clipShape(.rect(cornerRadius: 16))
                 .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.separator) }
                 .contentShape(.rect)
@@ -65,15 +84,11 @@ struct CoverEditor: View {
 
             HStack(spacing: 10) {
                 Image(systemName: "minus.magnifyingglass")
-                Slider(value: $draft.zoom, in: Cover.zoomRange)
+                Slider(value: $draft.zoom, in: Framing.zoomRange)
                 Image(systemName: "plus.magnifyingglass")
-                Button("Centrar") {
-                    draft.zoom = 1
-                    draft.offsetX = 0
-                    draft.offsetY = 0
-                }
+                Button("Centrar") { draft = Framing() }
             }
-            .frame(width: Self.frameSize.width)
+            .frame(width: Self.maxFrame.width)
 
             HStack {
                 Spacer()
@@ -86,7 +101,7 @@ struct CoverEditor: View {
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.glassProminent)
             }
-            .frame(width: Self.frameSize.width)
+            .frame(width: Self.maxFrame.width)
         }
         .padding(28)
     }
@@ -94,10 +109,10 @@ struct CoverEditor: View {
     private var dragGesture: some Gesture {
         DragGesture()
             .onChanged { value in
-                guard let image = store.image(draft.file, in: entryID) else { return }
+                guard let image = store.image(file, in: entryID) else { return }
                 let start = dragStart ?? CGPoint(x: draft.offsetX, y: draft.offsetY)
                 dragStart = start
-                let layout = CoverLayout(image: image.size, frame: Self.frameSize, zoom: draft.zoom)
+                let layout = CoverLayout(image: image.size, frame: frameSize, zoom: draft.zoom)
                 let offset = layout.offset(from: start, drag: value.translation)
                 draft.offsetX = offset.x
                 draft.offsetY = offset.y
@@ -106,7 +121,7 @@ struct CoverEditor: View {
     }
 
     private func clampedZoom(_ zoom: Double) -> Double {
-        min(Cover.zoomRange.upperBound, max(Cover.zoomRange.lowerBound, zoom))
+        min(Framing.zoomRange.upperBound, max(Framing.zoomRange.lowerBound, zoom))
     }
 }
 
