@@ -1,4 +1,5 @@
-// Dibuja el icono de Diario (un libro abierto con un lápiz) y genera el AppIcon.
+// Dibuja el icono de Diario y genera el AppIcon: una «D» hecha de una cinta de marcapáginas
+// y un sol, dos piezas de cristal de color que se mezclan donde se cruzan.
 // Uso: swift Tools/make_icon.swift Diario/Assets.xcassets/AppIcon.appiconset
 import AppKit
 
@@ -18,145 +19,118 @@ func gradient(_ stops: [(UInt32, CGFloat)]) -> CGGradient {
     CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: stops.map { color($0.0) } as CFArray, locations: stops.map(\.1))!
 }
 
-/// Media página del libro: del lomo (x = 512) hacia fuera, con los bordes arqueados.
-func page(mirrored: Bool, inset: CGFloat = 0, drop: CGFloat = 0) -> CGPath {
+let top: CGFloat = 774
+let bottom: CGFloat = 250
+let ribbonLeft: CGFloat = 336
+let ribbonRight: CGFloat = 486
+
+/// La uve de la punta de la cinta, que también recorta el sol.
+let notch: CGPath = {
     let path = CGMutablePath()
-    let outer: CGFloat = 214 - inset
-    let top = inset - drop
-    let bottom = -inset - drop
-    path.move(to: CGPoint(x: 512, y: 664 + top))
-    path.addCurve(to: CGPoint(x: outer, y: 690 + top), control1: CGPoint(x: 440, y: 716 + top), control2: CGPoint(x: 300, y: 712 + top))
-    path.addLine(to: CGPoint(x: outer, y: 372 + bottom))
-    path.addCurve(to: CGPoint(x: 512, y: 346 + bottom), control1: CGPoint(x: 300, y: 394 + bottom), control2: CGPoint(x: 440, y: 398 + bottom))
+    path.addLines(between: [
+        CGPoint(x: ribbonLeft, y: bottom),
+        CGPoint(x: (ribbonLeft + ribbonRight) / 2, y: bottom + 74),
+        CGPoint(x: ribbonRight, y: bottom),
+    ])
     path.closeSubpath()
-    guard mirrored else { return path }
-    var flip = CGAffineTransform(translationX: canvas, y: 0).scaledBy(x: -1, y: 1)
-    return path.copy(using: &flip)!
+    return path
+}()
+
+/// El palo de la «D»: una cinta de marcapáginas con la punta en uve.
+let ribbon: CGPath = {
+    let radius: CGFloat = 52
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: ribbonLeft, y: bottom))
+    path.addArc(tangent1End: CGPoint(x: ribbonLeft, y: top), tangent2End: CGPoint(x: ribbonRight, y: top), radius: radius)
+    path.addArc(tangent1End: CGPoint(x: ribbonRight, y: top), tangent2End: CGPoint(x: ribbonRight, y: bottom), radius: radius)
+    path.addLine(to: CGPoint(x: ribbonRight, y: bottom))
+    path.addLine(to: CGPoint(x: (ribbonLeft + ribbonRight) / 2, y: bottom + 74))
+    path.closeSubpath()
+    return path
+}()
+
+/// La curva de la panza de la «D»: medio sol que sale del marcapáginas.
+let sunArc: CGPath = {
+    let path = CGMutablePath()
+    path.addArc(center: CGPoint(x: 426, y: (top + bottom) / 2), radius: (top - bottom) / 2, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+    return path
+}()
+
+let sun: CGPath = {
+    let path = sunArc.mutableCopy()!
+    path.closeSubpath()
+    return path
+}()
+
+/// Recorta lo que se pinte después para que no entre en la uve de la cinta.
+func clipOutNotch(_ context: CGContext) {
+    context.addRect(CGRect(x: 0, y: 0, width: canvas, height: canvas))
+    context.addPath(notch)
+    context.clip(using: .evenOdd)
+}
+
+/// Rellena `path` con un degradado vertical, de arriba abajo.
+func fill(_ path: CGPath, _ shading: CGGradient, in context: CGContext) {
+    context.saveGState()
+    context.addPath(path)
+    context.clip()
+    context.drawLinearGradient(shading, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: bottom), options: [])
+    context.restoreGState()
+}
+
+/// Brillo fino por dentro del borde `edge` de `shape`, como el canto de una pieza de cristal.
+func rim(_ shape: CGPath, edge: CGPath? = nil, in context: CGContext) {
+    context.saveGState()
+    context.addPath(shape)
+    context.clip()
+    context.addPath(edge ?? shape)
+    context.setLineWidth(9)
+    context.setStrokeColor(color(0xFFFFFF, 0.32))
+    context.strokePath()
+    context.restoreGState()
 }
 
 func draw(in context: CGContext) {
-    // Fondo: la forma estándar de los iconos de macOS con un degradado añil.
+    // Fondo: la forma estándar de los iconos de macOS, en tinta oscura.
     let plate = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 186, cornerHeight: 186, transform: nil)
     context.saveGState()
-    shadow(context, y: -8, blur: 18, color(0x000000, 0.28))
+    shadow(context, y: -8, blur: 18, color(0x000000, 0.3))
     context.addPath(plate)
-    context.setFillColor(color(0x3A2BB5))
+    context.setFillColor(color(0x1C1B30))
     context.fillPath()
     context.restoreGState()
 
     context.saveGState()
     context.addPath(plate)
     context.clip()
-    context.drawLinearGradient(gradient([(0x8E7BFF, 0), (0x5B44E8, 0.45), (0x2A1B8F, 1)]), start: CGPoint(x: 240, y: 924), end: CGPoint(x: 780, y: 100), options: [])
-    context.drawRadialGradient(
-        CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [color(0xFFFFFF, 0.32), color(0xFFFFFF, 0)] as CFArray, locations: [0, 1])!,
-        startCenter: CGPoint(x: 330, y: 860), startRadius: 0, endCenter: CGPoint(x: 330, y: 860), endRadius: 560, options: []
-    )
+    context.drawLinearGradient(gradient([(0x2E2B4D, 0), (0x141324, 1)]), start: CGPoint(x: 0, y: 924), end: CGPoint(x: 0, y: 100), options: [])
 
-    // Tapas del libro, asomando por debajo de las páginas.
-    context.saveGState()
-    shadow(context, y: -22, blur: 46, color(0x120A4A, 0.55))
-    for mirrored in [false, true] {
-        context.addPath(page(mirrored: mirrored, inset: 20, drop: 16))
-    }
-    context.setFillColor(color(0x1B1464))
-    context.fillPath()
-    context.restoreGState()
-
-    // Páginas, más oscuras hacia el lomo.
-    for mirrored in [false, true] {
+    // Resplandor de color bajo cada pieza.
+    for (path, glow) in [(ribbon, 0x6A5BFF), (sun, 0xFF6A7E)] as [(CGPath, UInt32)] {
         context.saveGState()
-        context.addPath(page(mirrored: mirrored))
-        context.clip()
-        let outerX: CGFloat = mirrored ? 810 : 214
-        context.drawLinearGradient(gradient([(0xFFFDF7, 0), (0xFBF3E4, 0.72), (0xDCCBB0, 1)]), start: CGPoint(x: outerX, y: 0), end: CGPoint(x: 512, y: 0), options: [])
+        clipOutNotch(context)
+        shadow(context, y: -6, blur: 70, color(glow, 0.55))
+        context.addPath(path)
+        context.setFillColor(color(glow, 0.9))
+        context.fillPath()
         context.restoreGState()
     }
 
-    // Renglones escritos; la página derecha queda a medias, donde escribe el lápiz.
-    context.setLineCap(.round)
-    context.setLineWidth(15)
-    context.setStrokeColor(color(0xB9A78C, 0.85))
-    let left: [(CGFloat, CGFloat)] = [(620, 212), (572, 196), (524, 208), (476, 150), (428, 200)]
-    for (y, length) in left {
-        context.move(to: CGPoint(x: 262, y: y))
-        context.addLine(to: CGPoint(x: 262 + length, y: y + 6))
-    }
-    let right: [(CGFloat, CGFloat)] = [(626, 206), (578, 118)]
-    for (y, length) in right {
-        context.move(to: CGPoint(x: 552, y: y))
-        context.addLine(to: CGPoint(x: 552 + length, y: y - 6))
-    }
-    context.strokePath()
-
-    // Marcapáginas.
-    let ribbon = CGMutablePath()
-    ribbon.addLines(between: [CGPoint(x: 494, y: 372), CGPoint(x: 530, y: 372), CGPoint(x: 530, y: 248), CGPoint(x: 512, y: 270), CGPoint(x: 494, y: 248)])
-    ribbon.closeSubpath()
-    context.addPath(ribbon)
-    context.setFillColor(color(0xFF5D73))
-    context.fillPath()
-
-    drawPencil(in: context)
-    context.restoreGState()
-}
-
-/// El lápiz se dibuja tumbado, con la punta en el origen, y se gira hasta su sitio.
-func drawPencil(in context: CGContext) {
-    let half: CGFloat = 35
-    let tipLength: CGFloat = 92
-    let bodyEnd: CGFloat = 346
-    let ferruleEnd: CGFloat = 386
-    let eraserEnd: CGFloat = 434
-
+    fill(ribbon, gradient([(0xA88BFF, 0), (0x6D5CFF, 0.55), (0x3F63F5, 1)]), in: context)
     context.saveGState()
-    context.translateBy(x: 566, y: 470)
-    context.rotate(by: 46 * .pi / 180)
-    shadow(context, x: 10, y: -16, blur: 22, color(0x1A1030, 0.45))
-    context.beginTransparencyLayer(auxiliaryInfo: nil)
+    clipOutNotch(context)
+    fill(sun, gradient([(0xFFC58F, 0), (0xFF8A7A, 0.5), (0xFF4F7B, 1)]), in: context)
+    context.restoreGState()
 
-    // Madera afilada y mina.
-    let wood = CGMutablePath()
-    wood.addLines(between: [CGPoint(x: 0, y: 0), CGPoint(x: tipLength, y: half), CGPoint(x: tipLength, y: -half)])
-    wood.closeSubpath()
-    context.addPath(wood)
-    context.setFillColor(color(0xF6D9AE))
-    context.fillPath()
-    let lead = CGMutablePath()
-    let leadLength: CGFloat = 30
-    let leadHalf = half * leadLength / tipLength
-    lead.addLines(between: [CGPoint(x: 0, y: 0), CGPoint(x: leadLength, y: leadHalf), CGPoint(x: leadLength, y: -leadHalf)])
-    lead.closeSubpath()
-    context.addPath(lead)
-    context.setFillColor(color(0x2B2540))
-    context.fillPath()
+    // Donde el sol pasa por encima de la cinta, los dos colores se mezclan.
+    context.saveGState()
+    context.addPath(ribbon)
+    context.clip()
+    fill(sun, gradient([(0xF07BFF, 0), (0xC64BFF, 0.5), (0x8A3CF0, 1)]), in: context)
+    context.restoreGState()
 
-    // Cuerpo con tres caras.
-    let faces: [(CGFloat, CGFloat, UInt32)] = [(half / 3, half, 0xFFD45C), (-half / 3, half / 3, 0xFFBE2E), (-half, -half / 3, 0xF59E0B)]
-    for (bottom, top, hex) in faces {
-        context.setFillColor(color(hex))
-        context.fill(CGRect(x: tipLength, y: bottom, width: bodyEnd - tipLength, height: top - bottom))
-    }
-
-    // Virola y goma.
-    context.setFillColor(color(0xD5DAE6))
-    context.fill(CGRect(x: bodyEnd, y: -half, width: ferruleEnd - bodyEnd, height: half * 2))
-    context.setFillColor(color(0xAEB5C7))
-    for x in [bodyEnd + 10, bodyEnd + 24] {
-        context.fill(CGRect(x: x, y: -half, width: 5, height: half * 2))
-    }
-    let eraser = CGMutablePath()
-    eraser.move(to: CGPoint(x: ferruleEnd, y: -half))
-    eraser.addLine(to: CGPoint(x: eraserEnd - 20, y: -half))
-    eraser.addArc(tangent1End: CGPoint(x: eraserEnd, y: -half), tangent2End: CGPoint(x: eraserEnd, y: 0), radius: 20)
-    eraser.addArc(tangent1End: CGPoint(x: eraserEnd, y: half), tangent2End: CGPoint(x: eraserEnd - 20, y: half), radius: 20)
-    eraser.addLine(to: CGPoint(x: ferruleEnd, y: half))
-    eraser.closeSubpath()
-    context.addPath(eraser)
-    context.setFillColor(color(0xFF7C93))
-    context.fillPath()
-
-    context.endTransparencyLayer()
+    rim(ribbon, in: context)
+    rim(sun, edge: sunArc, in: context)
     context.restoreGState()
 }
 
