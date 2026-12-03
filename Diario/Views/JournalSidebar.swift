@@ -17,27 +17,20 @@ struct JournalSidebar: View {
     var body: some View {
         let stats = JournalStats(entries: store.entries)
         List(selection: journalSelection) {
-            Section {
-                ForEach(store.journalIDs, id: \.self) { id in
-                    Label(store.name(of: id), systemImage: id == nil ? "book.closed.fill" : "book.closed")
-                        .badge(store.entries(in: id).count)
-                        .tag(SidebarItem.journal(id))
-                        .contextMenu {
-                            if let journal = store.journals.first(where: { $0.id == id }) {
-                                Button("Renombrar…", systemImage: "pencil") { startNaming(.rename(journal)) }
-                                Button("Eliminar diario…", systemImage: "trash", role: .destructive) { pendingDelete = journal }
-                            }
+            ForEach(store.journalIDs, id: \.self) { id in
+                let journal = store.journals.first { $0.id == id }
+                Label(store.name(of: id), systemImage: id == nil ? "book.closed.fill" : "book.closed")
+                    .badge(store.entries(in: id).count)
+                    .tag(SidebarItem.journal(id))
+                    .contextMenu {
+                        if let journal {
+                            Button("Renombrar…", systemImage: "pencil") { startNaming(.rename(journal)) }
+                            Button("Eliminar diario…", systemImage: "trash", role: .destructive) { pendingDelete = journal }
                         }
-                }
-            } header: {
-                HStack {
-                    Text("Diarios")
-                    Spacer()
-                    Button("Nuevo diario", systemImage: "plus") { startNaming(.new) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help("Nuevo diario")
-                }
+                    }
+                    .popover(isPresented: isNaming(journal.map { .rename($0) }), arrowEdge: .trailing) {
+                        nameForm(title: "Renombrar diario", action: "Renombrar")
+                    }
             }
         }
         .safeAreaInset(edge: .top) {
@@ -46,18 +39,29 @@ struct JournalSidebar: View {
                 PlacesSidebarCard(entries: store.entries, count: stats.places.count, isSelected: session.sidebar == .places) {
                     session.sidebar = .places
                 }
+                // Fuera de la lista para que el «+» acabe justo donde acaban las tarjetas.
+                HStack {
+                    Text("Diarios")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button { startNaming(.new) } label: {
+                        Label("Nuevo diario", systemImage: "plus")
+                            .labelStyle(.iconOnly)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Nuevo diario")
+                    .popover(isPresented: isNaming(.new), arrowEdge: .trailing) {
+                        nameForm(title: "Nuevo diario", action: "Crear")
+                    }
+                }
+                .padding(.leading, 8)
+                .padding(.top, 8)
             }
             .padding(.horizontal, 10)
-            .padding(.bottom, 6)
-        }
-        .alert(naming == .new ? Text("Nuevo diario") : Text("Renombrar diario"), isPresented: isNaming) {
-            TextField("Nombre", text: $name)
-            Button("Cancelar", role: .cancel) {}
-            if naming == .new {
-                Button("Crear") { saveName() }
-            } else {
-                Button("Renombrar") { saveName() }
-            }
         }
         .confirmationDialog(
             "¿Eliminar el diario «\(pendingDelete?.name ?? "")»?",
@@ -81,8 +85,30 @@ struct JournalSidebar: View {
         )
     }
 
-    private var isNaming: Binding<Bool> {
-        Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })
+    /// Si está abierto el cuadro para poner nombre a `target`; `nil` nunca lo está.
+    private func isNaming(_ target: Naming?) -> Binding<Bool> {
+        Binding(get: { target != nil && naming == target }, set: { if !$0 { naming = nil } })
+    }
+
+    /// El nombre se escribe en un globo junto al botón o al diario, no en un aviso en medio de la ventana.
+    private func nameForm(title: LocalizedStringKey, action: LocalizedStringKey) -> some View {
+        let isEmpty = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.headline)
+            TextField("Nombre", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { saveName() }
+            HStack {
+                Spacer()
+                Button("Cancelar") { naming = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button(action) { saveName() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isEmpty)
+            }
+        }
+        .padding(14)
+        .frame(width: 250)
     }
 
     private func startNaming(_ naming: Naming) {
@@ -93,6 +119,7 @@ struct JournalSidebar: View {
     private func saveName() {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let naming else { return }
+        self.naming = nil
         switch naming {
         case .new: session.sidebar = .journal(store.createJournal(named: name).id)
         case .rename(let journal): store.renameJournal(journal.id, to: name)
@@ -163,6 +190,9 @@ private struct PlacesSidebarCard: View {
                 }
                 .mapStyle(.imagery)
                 .allowsHitTesting(false)
+                // Más grande que la tarjeta para que el aviso legal quede fuera del recorte; sigue en el mapa grande.
+                .padding(.horizontal, -70)
+                .padding(.vertical, -40)
                 LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Sitios").font(.headline)

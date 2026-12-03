@@ -8,6 +8,13 @@ enum SidebarItem: Hashable {
     case journal(UUID?)
 }
 
+/// Una pantalla dentro de la navegación: una entrada o las entradas de un sitio.
+enum Route: Hashable {
+    case entry(UUID)
+    /// Las entradas de todos los diarios escritas en ese sitio.
+    case place(String)
+}
+
 /// Estado de la sesión: si el diario está desbloqueado y qué entrada hay abierta.
 @MainActor
 @Observable
@@ -15,8 +22,8 @@ final class Session {
     private(set) var isUnlocked = false
     private(set) var errorMessage: String?
     var sidebar = SidebarItem.journal(nil)
-    /// Entradas abiertas en la navegación (vacío = página principal).
-    var path: [UUID] = []
+    /// Pantallas abiertas en la navegación (vacío = lo elegido en la barra lateral).
+    var path: [Route] = []
 
     @ObservationIgnored private var isAuthenticating = false
     /// Entrada recién creada que todavía espera su ubicación actual.
@@ -27,7 +34,7 @@ final class Session {
         let journal: UUID? = if case .journal(let id) = sidebar { id } else { nil }
         let entry = store.createEntry(in: journal)
         newEntryID = entry.id
-        path = [entry.id]
+        path = [.entry(entry.id)]
     }
 
     /// `true` una sola vez para la entrada recién creada: el editor le pone entonces la ubicación actual.

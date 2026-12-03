@@ -16,7 +16,7 @@ struct HomeView: View {
                     switch session.sidebar {
                     case .stats: StatsView()
                     case .places: JournalMapView(entries: store.entries).navigationTitle("Sitios")
-                    case .journal(let id): JournalEntriesView(journalID: id).id(id)
+                    case .journal(let id): JournalEntriesView(scope: .journal(id)).id(id)
                     }
                 }
                 .toolbar {
@@ -37,10 +37,15 @@ struct HomeView: View {
                         }
                     }
                 }
-                .navigationDestination(for: UUID.self) { id in
-                    if let entry = store.entry(id) {
-                        EntryEditorView(entry: entry)
-                            .id(id)
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .entry(let id):
+                        if let entry = store.entry(id) {
+                            EntryEditorView(entry: entry)
+                                .id(id)
+                        }
+                    case .place(let name):
+                        JournalEntriesView(scope: .place(name))
                     }
                 }
             }
@@ -56,10 +61,16 @@ struct HomeView: View {
     }
 }
 
-/// Las entradas de un diario, por meses y con búsqueda.
+/// Las entradas de un diario o de un sitio, una por fila, por meses y con búsqueda.
 struct JournalEntriesView: View {
+    enum Scope {
+        case journal(UUID?)
+        /// Las entradas de todos los diarios escritas en ese sitio.
+        case place(String)
+    }
+
     @Environment(JournalStore.self) private var store
-    let journalID: UUID?
+    let scope: Scope
     @State private var search = ""
     @State private var pendingDelete: Entry?
 
@@ -83,18 +94,17 @@ struct JournalEntriesView: View {
     }
 
     var body: some View {
-        let entries = store.entries(in: journalID)
+        let (title, entries) = switch scope {
+        case .journal(let id): (store.name(of: id), store.entries(in: id))
+        case .place(let name): (name, store.entries(at: name))
+        }
         let sections = sections(of: entries)
         ScrollView {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 240, maximum: 360), spacing: 22)],
-                alignment: .leading,
-                spacing: 26
-            ) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 ForEach(sections) { section in
                     Section {
                         ForEach(section.entries) { entry in
-                            NavigationLink(value: entry.id) {
+                            NavigationLink(value: Route.entry(entry.id)) {
                                 EntryCard(entry: entry)
                             }
                             .buttonStyle(.plain)
@@ -103,7 +113,7 @@ struct JournalEntriesView: View {
                                     Menu("Mover a", systemImage: "book.closed") {
                                         ForEach(store.journalIDs, id: \.self) { id in
                                             Button(store.name(of: id)) { store.move(entry.id, to: id) }
-                                                .disabled(id == journalID)
+                                                .disabled(id == store.journalID(of: entry))
                                         }
                                     }
                                 }
@@ -111,7 +121,7 @@ struct JournalEntriesView: View {
                                     pendingDelete = entry
                                 }
                             }
-                            // La rejilla perezosa no repinta una tarjeta que cambia de mes;
+                            // La lista perezosa no repinta una tarjeta que cambia de mes;
                             // con el mes en su identidad se crea de nuevo en su sección.
                             .id("\(section.id)/\(entry.id)")
                         }
@@ -123,7 +133,9 @@ struct JournalEntriesView: View {
                     }
                 }
             }
+            .frame(maxWidth: 920)
             .padding(28)
+            .frame(maxWidth: .infinity)
         }
         .overlay {
             if entries.isEmpty {
@@ -136,7 +148,7 @@ struct JournalEntriesView: View {
                 ContentUnavailableView.search(text: search)
             }
         }
-        .navigationTitle(store.name(of: journalID))
+        .navigationTitle(title)
         .navigationSubtitle(Text("^[\(entries.count) entrada](inflect: true)"))
         .searchable(text: $search, prompt: "Buscar en el diario")
         .deleteConfirmation(for: $pendingDelete)
@@ -171,35 +183,50 @@ private struct DeleteConfirmation: ViewModifier {
     }
 }
 
+/// Una entrada en la lista: su portada y, al lado, el título, las primeras frases, la fecha y los sitios.
 struct EntryCard: View {
     let entry: Entry
     @State private var isHovering = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            EntryThumbnail(entry: entry)
-                .aspectRatio(Cover.aspectRatio, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: 16))
-                .shadow(color: .black.opacity(isHovering ? 0.22 : 0.1), radius: isHovering ? 12 : 5, y: 3)
+    private static let thumbnailWidth: CGFloat = 200
+    private static let thumbnailHeight = thumbnailWidth / Cover.aspectRatio
 
-            VStack(alignment: .leading, spacing: 3) {
+    var body: some View {
+        HStack(alignment: .top, spacing: 18) {
+            EntryThumbnail(entry: entry)
+                .frame(width: Self.thumbnailWidth, height: Self.thumbnailHeight)
+                .clipShape(.rect(cornerRadius: 12))
+
+            VStack(alignment: .leading, spacing: 6) {
                 Text(entry.displayTitle)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                     .lineLimit(2)
-                Text(entry.date.formatted(date: .complete, time: .omitted).capitalizedFirst)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                if let places = entry.placeSummary {
-                    Label(places, systemImage: "mappin.and.ellipse")
-                        .font(.subheadline)
+                let excerpt = entry.excerpt
+                if !excerpt.isEmpty {
+                    Text(excerpt)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(3)
                 }
+                Spacer(minLength: 4)
+                HStack(spacing: 14) {
+                    Text(entry.date.formatted(date: .complete, time: .omitted).capitalizedFirst)
+                    if let places = entry.placeSummary {
+                        Label(places, systemImage: "mappin.and.ellipse")
+                            .lineLimit(1)
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: Self.thumbnailHeight, alignment: .topLeading)
+        }
+        .padding(14)
+        .background(Color(nsColor: .separatorColor).opacity(0.5), in: .rect(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18).strokeBorder(Color(nsColor: .separatorColor).opacity(isHovering ? 1.6 : 0.8))
         }
         .contentShape(.rect)
-        .scaleEffect(isHovering ? 1.015 : 1)
+        .shadow(color: .black.opacity(isHovering ? 0.18 : 0), radius: 10, y: 3)
         .animation(.easeOut(duration: 0.15), value: isHovering)
         .onHover { isHovering = $0 }
     }

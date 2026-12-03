@@ -63,7 +63,7 @@ struct JournalMapView: View {
                 VStack(spacing: 6) {
                     ForEach(pin.entries) { entry in
                         Button {
-                            session.path = [entry.id]
+                            session.path = [.entry(entry.id)]
                         } label: {
                             row(for: entry)
                         }

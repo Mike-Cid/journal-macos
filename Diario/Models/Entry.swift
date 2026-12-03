@@ -41,6 +41,14 @@ struct Entry: Codable, Identifiable, Equatable {
             .count(where: { word in word.contains { $0.isLetter || $0.isNumber } })
     }
 
+    /// El principio del texto en una sola línea, para la tarjeta de la entrada.
+    var excerpt: String {
+        blockTexts.joined(separator: " ")
+            .prefix(600)
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+    }
+
     private var blockTexts: [String] {
         blocks.map { block in
             switch block.content {

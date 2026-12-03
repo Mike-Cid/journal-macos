@@ -84,7 +84,7 @@ struct EntryEditorView: View {
                 ) { entry.cover?.framing = $0 }
             }
         }
-        .deleteConfirmation(for: $pendingDelete) { session.path.removeAll() }
+        .deleteConfirmation(for: $pendingDelete) { if !session.path.isEmpty { session.path.removeLast() } }
         .onChange(of: entry) { old, new in
             history.record(old, becoming: new)
             store.update(new)

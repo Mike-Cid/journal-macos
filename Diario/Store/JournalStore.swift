@@ -128,6 +128,11 @@ final class JournalStore {
         entries.filter { self.journalID(of: $0) == journalID }
     }
 
+    /// Las entradas de todos los diarios escritas en el sitio `name`, sin importar mayúsculas.
+    func entries(at name: String) -> [Entry] {
+        entries.filter { entry in entry.places.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame } }
+    }
+
     @discardableResult
     func createJournal(named name: String) -> Journal {
         let journal = Journal(name: name)

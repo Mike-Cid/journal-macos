@@ -134,21 +134,30 @@ struct StatsView: View {
                         .font(.system(size: 56, weight: .bold, design: .rounded))
                     Text("sitios distintos").font(.title3.weight(.semibold))
                 }
-                VStack(alignment: .leading, spacing: 9) {
-                    ForEach(stats.places.prefix(5)) { place in
-                        HStack(spacing: 8) {
-                            Image(systemName: "mappin.and.ellipse").opacity(0.7)
-                            Text(place.name).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(place.entries, format: .number).monospacedDigit().opacity(0.75)
+                // Cada sitio abre sus entradas, de todos los diarios.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 9) {
+                        ForEach(stats.places) { place in
+                            NavigationLink(value: Route.place(place.name)) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "mappin.and.ellipse").opacity(0.7)
+                                    Text(place.name).lineLimit(1)
+                                    Spacer(minLength: 8)
+                                    Text(place.entries, format: .number).monospacedDigit().opacity(0.75)
+                                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).opacity(0.5)
+                                }
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(.white.opacity(0.1), in: .capsule)
+                                .contentShape(.capsule)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(.white.opacity(0.1), in: .capsule)
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .scrollIndicators(.never)
+                .frame(maxWidth: .infinity, maxHeight: 200)
             }
         }
     }
