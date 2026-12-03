@@ -69,9 +69,9 @@ final class EntryPDF {
             y = height + 44
         }
         drawHeader()
-        for block in entry.blocks {
+        for (index, block) in entry.blocks.enumerated() {
             switch block.content {
-            case .text(let text): drawText(text)
+            case .text(let text): drawText(text, before: entry.blocks.dropFirst(index + 1).first?.content)
             case .images(let row): drawImages(row)
             case .table(let table): drawTable(table)
             }
@@ -136,7 +136,9 @@ final class EntryPDF {
 
     // MARK: - Texto
 
-    private func drawText(_ content: TextContent) {
+    /// `next` es el bloque que viene después: si es una imagen pegada al texto, sin línea en blanco
+    /// de por medio, el último párrafo pasa de página con ella, porque suele hablar de esa foto.
+    private func drawText(_ content: TextContent, before next: Block.Content?) {
         guard !content.text.characters.isEmpty || content.sideImage != nil else { return }
         let style = Self.printStyle(content.style)
         if content.style == .heading || content.style == .title { y += 8 }
@@ -163,12 +165,34 @@ final class EntryPDF {
         let layout = NSLayoutManager()
         let storage = NSTextStorage(attributedString: string)
         storage.addLayoutManager(layout)
+        var attached: AttachedImage?
+        if case .images(let row)? = next, let tallest = row.items.map(\.height).max(),
+           let last = content.text.characters.last, last != "\n" {
+            let text = string.string as NSString
+            let paragraph = text.paragraphRange(for: NSRange(location: text.length - 1, length: 0))
+            attached = AttachedImage(
+                height: min(tallest * Self.scale, Self.contentHeight),
+                paragraph: paragraph.location,
+                paragraphHeight: Self.height(of: string.attributedSubstring(from: paragraph), width: width)
+            )
+        }
         var isFirst = true
         while true {
             let container = NSTextContainer(size: CGSize(width: width, height: max(0, pageBottom - y)))
             container.lineFragmentPadding = 0
             if isFirst, let side { container.exclusionPaths = [NSBezierPath(rect: side.exclusion)] }
             layout.addTextContainer(container)
+            if let image = attached, let cut = keepCut(for: image, layout, container, keepingAbove: isFirst ? side?.exclusion.height ?? 0 : 0) {
+                attached = nil
+                guard cut > 0 else {
+                    // No se queda nada en esta página: con un contenedor sin alto, TextKit pondría igualmente la primera línea.
+                    layout.removeTextContainer(at: layout.textContainers.count - 1)
+                    newPage()
+                    continue
+                }
+                // Un poco por debajo del corte para que la línea de encima no salte también por redondeo.
+                container.size.height = cut + 0.5
+            }
             let glyphs = layout.glyphRange(for: container)
             let used = layout.usedRect(for: container).height
             if glyphs.length > 0 {
@@ -188,6 +212,43 @@ final class EntryPDF {
             newPage()
             isFirst = false
         }
+    }
+
+    /// La fila de imágenes que sigue al texto sin línea en blanco de por medio.
+    private struct AttachedImage {
+        let height: CGFloat
+        /// Dónde empieza el último párrafo del texto, que va con la imagen, y lo que ocupa.
+        let paragraph: Int
+        let paragraphHeight: CGFloat
+    }
+
+    /// Altura a la que cortar `container` para que el final del texto pase de página con la imagen de debajo:
+    /// el último párrafo entero si con ella cabe en una página y, si no, las líneas del final que quepan.
+    /// `nil` si no hay que mover nada. Las líneas junto a una imagen lateral (por encima de `floor`) no se mueven.
+    private func keepCut(for image: AttachedImage, _ layout: NSLayoutManager, _ container: NSTextContainer, keepingAbove floor: CGFloat) -> CGFloat? {
+        let glyphs = layout.glyphRange(for: container)
+        let available = pageBottom - y
+        let paragraphGlyph = layout.glyphIndexForCharacter(at: image.paragraph)
+        let together = image.paragraphHeight + Self.blockSpacing + image.height
+        if NSLocationInRange(paragraphGlyph, glyphs), together <= Self.contentHeight {
+            let top = layout.lineFragmentRect(forGlyphAt: paragraphGlyph, effectiveRange: nil).minY
+            if top >= floor { return top + together > available ? top : nil }
+        }
+        // Párrafo más largo que lo que deja la imagen: pasan con ella las últimas líneas que quepan.
+        guard NSMaxRange(glyphs) >= layout.numberOfGlyphs else { return nil }
+        let used = max(layout.usedRect(for: container).height, floor)
+        guard used + Self.blockSpacing + image.height > available else { return nil }
+        let room = Self.contentHeight - Self.blockSpacing - image.height
+        var cut: CGFloat?
+        var end = NSMaxRange(glyphs)
+        while end > glyphs.location {
+            var line = NSRange()
+            let rect = layout.lineFragmentRect(forGlyphAt: end - 1, effectiveRange: &line)
+            guard used - rect.minY <= room, rect.minY >= floor else { break }
+            cut = rect.minY
+            end = line.location
+        }
+        return cut
     }
 
     private struct PrintStyle {

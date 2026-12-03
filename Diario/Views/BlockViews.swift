@@ -161,8 +161,7 @@ struct ResizableImage<MenuItems: View>: View {
             .contentShape(.rect)
             .gesture(moveGesture, isEnabled: isEditing)
             .gesture(TapGesture().onEnded { isFraming = true }, isEnabled: isEditing)
-            .copyOnDoubleClick(file: item.file, entryID: entryID, isEnabled: !isEditing)
-            .help(isEditing ? LocalizedStringKey("Haz clic para ajustar el encuadre o arrástrala para moverla") : LocalizedStringKey("Haz doble clic para copiarla"))
+            .help(isEditing ? LocalizedStringKey("Haz clic para ajustar el encuadre o arrástrala para moverla") : "")
             .overlay {
                 if isEditing, isHovering || dragStart != nil {
                     RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 2)
@@ -179,6 +178,8 @@ struct ResizableImage<MenuItems: View>: View {
                 if isEditing {
                     Button("Ajustar encuadre…", systemImage: "crop") { isFraming = true }
                     menu()
+                } else {
+                    ImageActions(file: item.file, entryID: entryID)
                 }
             }
             .sheet(isPresented: $isFraming) {

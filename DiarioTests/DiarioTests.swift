@@ -369,4 +369,52 @@ final class DiarioTests: XCTestCase {
             try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: folder.appending(path: "page\(index + 1).png"))
         }
     }
+
+    /// El párrafo pegado a la foto de debajo nunca se separa de ella ni se parte entre páginas,
+    /// esté donde esté de la página; con una línea en blanco de por medio, el texto se queda donde está.
+    func testEntryPDFKeepsTextWithTheImageBelowIt() throws {
+        let store = JournalStore(root: root)
+        let photoSize = CGSize(width: 500, height: 800)
+        let png = try sampleImage(width: 500, height: 800)
+        let caption = "Debajo, el puente al atardecer, cuando ya casi no quedaba nadie en la orilla y las barcas volvían despacio al puerto con las luces encendidas."
+
+        /// Páginas (desde 0) en las que salen el principio y el final del pie y la foto.
+        func pages(walk: Int, ownBlock: Bool, ending: String = "") throws -> (first: Int?, last: Int?, image: Int?) {
+            var entry = Entry()
+            entry.title = "Una tarde en el puente"
+            let photo = try XCTUnwrap(store.importImage(data: png, fileExtension: "png", into: entry.id))
+            let filler = String(repeating: "Caminamos junto al río hasta que se hizo de noche. ", count: walk) + "\n"
+            let texts = ownBlock ? [filler, caption + ending] : [filler + caption + ending]
+            entry.blocks = texts.map { Block(.text(TextContent(text: AttributedString($0)))) }
+                + [Block(.images(ImageRow(items: [ImageItem(file: photo, naturalSize: photoSize, maxWidth: 500)])))]
+            let data = EntryPDF.data(for: entry, store: store)
+            let document = try XCTUnwrap(PDFDocument(data: data))
+            let pageTexts = (0..<document.pageCount).compactMap { document.page(at: $0)?.string }
+            // La foto es la única imagen de la entrada: sale en la página que tiene XObjects.
+            let pdf = try XCTUnwrap(CGDataProvider(data: data as CFData).flatMap(CGPDFDocument.init))
+            let image = (1...pdf.numberOfPages).first { number in
+                var resources: CGPDFDictionaryRef?
+                var objects: CGPDFDictionaryRef?
+                guard let page = pdf.page(at: number)?.dictionary,
+                      CGPDFDictionaryGetDictionary(page, "Resources", &resources), let resources,
+                      CGPDFDictionaryGetDictionary(resources, "XObject", &objects), let objects
+                else { return false }
+                return CGPDFDictionaryGetCount(objects) > 0
+            }
+            return (pageTexts.firstIndex { $0.contains("Debajo") }, pageTexts.firstIndex { $0.contains("encendidas") }, image.map { $0 - 1 })
+        }
+
+        // El relleno va moviendo el pie por toda la primera página, también justo donde se cortaría.
+        for walk in 0..<60 {
+            for ownBlock in [false, true] {
+                let found = try pages(walk: walk, ownBlock: ownBlock)
+                XCTAssertNotNil(found.image)
+                XCTAssertEqual(found.first, found.image, "walk \(walk), ownBlock \(ownBlock)")
+                XCTAssertEqual(found.last, found.image, "walk \(walk), ownBlock \(ownBlock)")
+            }
+        }
+        let separate = try pages(walk: 24, ownBlock: false, ending: "\n")
+        XCTAssertEqual(separate.first, 0)
+        XCTAssertEqual(separate.image, 1)
+    }
 }

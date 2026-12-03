@@ -20,7 +20,6 @@ struct EntryEditorView: View {
     @State private var imageDrag: ImageDrag?
     @State private var focusRequest: UUID?
     @State private var history = EntryHistory()
-    @State private var exportingPDF = false
 
     private static let blockSpacing: CGFloat = 14
 
@@ -64,16 +63,14 @@ struct EntryEditorView: View {
                     ShareLink(item: pdf, preview: SharePreview(entry.displayTitle)) {
                         Label("Enviar como PDF…", systemImage: "paperplane")
                     }
-                    Button("Guardar como PDF…", systemImage: "arrow.down.document") { exportingPDF = true }
+                    Button("Guardar como PDF…", systemImage: "arrow.down.document") { savePDF() }
                 }
+                .menuIndicator(.hidden)
                 .help("Compartir la entrada como PDF")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Borrar entrada", systemImage: "trash") { pendingDelete = entry }
             }
-        }
-        .fileExporter(isPresented: $exportingPDF, item: pdf, contentTypes: [.pdf], defaultFilename: EntryPDF.fileName(for: entry)) { result in
-            if case .failure(let error) = result { store.report("No se ha podido guardar el PDF", error) }
         }
         .sheet(isPresented: $editingCover) {
             if let cover = entry.cover {
@@ -113,6 +110,19 @@ struct EntryEditorView: View {
         EntryPDFExport(entry: entry, store: store)
     }
 
+    /// El mismo panel de guardar que la copia de seguridad: el de SwiftUI no guardaba el PDF.
+    private func savePDF() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.nameFieldStringValue = EntryPDF.fileName(for: entry)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try EntryPDF.data(for: entry, store: store).write(to: url, options: .atomic)
+        } catch {
+            store.report("No se ha podido guardar el PDF", error)
+        }
+    }
+
     // MARK: - Portada y cabecera
 
     private var coverSection: some View {
@@ -121,8 +131,9 @@ struct EntryEditorView: View {
                 FramedImage(file: cover.file, framing: cover.framing, entryID: entry.id)
                     .aspectRatio(Cover.aspectRatio, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 20))
-                    .copyOnDoubleClick(file: cover.file, entryID: entry.id, isEnabled: !isEditing)
-                    .help(isEditing ? "" : LocalizedStringKey("Haz doble clic para copiarla"))
+                    .contextMenu {
+                        if !isEditing { ImageActions(file: cover.file, entryID: entry.id) }
+                    }
                     .overlay(alignment: .bottomTrailing) {
                         if isEditing {
                             coverButton("Portada", systemImage: "crop") {

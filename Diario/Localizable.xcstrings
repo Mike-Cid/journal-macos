@@ -331,12 +331,32 @@
         }
       }
     },
+    "Compartir imagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Image"
+          }
+        }
+      }
+    },
     "Compartir la entrada como PDF": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Share the entry as a PDF"
+          }
+        }
+      }
+    },
+    "Copiar imagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Image"
           }
         }
       }
@@ -661,32 +681,12 @@
         }
       }
     },
-    "Haz doble clic para copiarla": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Double-click to copy it"
-          }
-        }
-      }
-    },
     "Imagen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Image"
-          }
-        }
-      }
-    },
-    "Imagen copiada": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image Copied"
           }
         }
       }
