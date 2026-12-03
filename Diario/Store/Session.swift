@@ -1,12 +1,20 @@
 import LocalAuthentication
 import Observation
 
+/// Lo que se ve al lado de la barra lateral.
+enum SidebarItem: Hashable {
+    case stats, places
+    /// Las entradas de un diario; `nil` es el principal.
+    case journal(UUID?)
+}
+
 /// Estado de la sesión: si el diario está desbloqueado y qué entrada hay abierta.
 @MainActor
 @Observable
 final class Session {
     private(set) var isUnlocked = false
     private(set) var errorMessage: String?
+    var sidebar = SidebarItem.journal(nil)
     /// Entradas abiertas en la navegación (vacío = página principal).
     var path: [UUID] = []
 
@@ -14,9 +22,10 @@ final class Session {
     /// Entrada recién creada que todavía espera su ubicación actual.
     @ObservationIgnored private var newEntryID: UUID?
 
-    /// Crea una entrada y la abre en el editor.
+    /// Crea una entrada en el diario que se está viendo (o en el principal) y la abre en el editor.
     func openNewEntry(in store: JournalStore) {
-        let entry = store.createEntry()
+        let journal: UUID? = if case .journal(let id) = sidebar { id } else { nil }
+        let entry = store.createEntry(in: journal)
         newEntryID = entry.id
         path = [entry.id]
     }

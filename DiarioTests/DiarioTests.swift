@@ -417,4 +417,57 @@ final class DiarioTests: XCTestCase {
         XCTAssertEqual(separate.first, 0)
         XCTAssertEqual(separate.image, 1)
     }
+
+    // MARK: - Diarios y estadísticas
+
+    func testJournalsKeepTheirEntriesAndDeletingOneMovesThemToTheMainJournal() throws {
+        let store = JournalStore(root: root)
+        let main = store.createEntry()
+        let trips = store.createJournal(named: "Viajes")
+        let trip = store.createEntry(in: trips.id)
+        XCTAssertEqual(store.entries(in: nil).map(\.id), [main.id])
+        XCTAssertEqual(store.entries(in: trips.id).map(\.id), [trip.id])
+
+        store.move(main.id, to: trips.id)
+        store.flush()
+        let reloaded = JournalStore(root: root)
+        XCTAssertEqual(reloaded.journals, [trips])
+        XCTAssertEqual(Set(reloaded.entries(in: trips.id).map(\.id)), [main.id, trip.id])
+
+        reloaded.deleteJournal(trips.id)
+        reloaded.flush()
+        XCTAssertEqual(JournalStore(root: root).entries(in: nil).count, 2)
+    }
+
+    func testStatsCountThisYearsEntriesDaysWordsAndDistinctPlaces() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Madrid")!
+        func day(_ year: Int, _ month: Int, _ day: Int, hour: Int = 10) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+        }
+        func entry(_ date: Date, _ text: String, places: [String] = []) -> Entry {
+            var entry = Entry()
+            entry.date = date
+            entry.title = "Paseo"
+            entry.blocks = [Block(.text(TextContent(text: AttributedString(text))))]
+            entry.places = places.map { Place(name: $0) }
+            return entry
+        }
+        let entries = [
+            entry(day(2026, 3, 2), "Un día de sol — muy bonito.", places: ["Lisboa", "Sintra"]),
+            entry(day(2026, 3, 2, hour: 20), "Cena en casa.", places: ["lisboa"]),
+            entry(day(2026, 11, 14), "Frío.", places: ["Oporto"]),
+            entry(day(2025, 8, 1), "El año pasado.", places: ["Lisboa"]),
+        ]
+        let stats = JournalStats(entries: entries, now: day(2026, 11, 20), calendar: calendar)
+        XCTAssertEqual(stats.entriesThisYear, 3)
+        XCTAssertEqual(stats.entriesPerMonth, [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0])
+        XCTAssertEqual(stats.daysThisYear, 2)
+        XCTAssertEqual(stats.daysThisMonth, 1)
+        // «Paseo» en cada título; la raya suelta no cuenta como palabra.
+        XCTAssertEqual(stats.wordsThisYear, 7 + 4 + 2)
+        XCTAssertEqual(stats.words, 7 + 4 + 2 + 4)
+        XCTAssertEqual(stats.places.map(\.name), ["Lisboa", "Oporto", "Sintra"])
+        XCTAssertEqual(stats.places.first?.entries, 3)
+    }
 }

@@ -18,6 +18,8 @@ struct Entry: Codable, Identifiable, Equatable {
     var places: [Place] = []
     var cover: Cover?
     var blocks: [Block] = [Block(.text(TextContent()))]
+    /// Diario al que pertenece; `nil` es el principal.
+    var journalID: UUID?
 
     var displayTitle: String { title.isEmpty ? String(localized: "Sin título") : title }
 
@@ -29,14 +31,24 @@ struct Entry: Codable, Identifiable, Equatable {
 
     /// Texto plano de toda la entrada, para la búsqueda.
     var searchableText: String {
-        let body = blocks.map { block -> String in
+        ([title] + places.map(\.name) + blockTexts).joined(separator: "\n")
+    }
+
+    /// Palabras escritas en el título, el texto y las tablas.
+    var wordCount: Int {
+        ([title] + blockTexts)
+            .flatMap { $0.split(whereSeparator: \.isWhitespace) }
+            .count(where: { word in word.contains { $0.isLetter || $0.isNumber } })
+    }
+
+    private var blockTexts: [String] {
+        blocks.map { block in
             switch block.content {
             case .text(let text): String(text.text.characters)
             case .table(let table): table.cells.joined().joined(separator: " ")
             case .images: ""
             }
         }
-        return ([title] + places.map(\.name) + body).joined(separator: "\n")
     }
 
     /// Ficheros de imagen que la entrada sigue usando.
@@ -67,6 +79,7 @@ extension Entry {
         title = try container.decode(String.self, forKey: .title)
         cover = try container.decodeIfPresent(Cover.self, forKey: .cover)
         blocks = try container.decode([Block].self, forKey: .blocks)
+        journalID = try container.decodeIfPresent(UUID.self, forKey: .journalID)
         if let places = try container.decodeIfPresent([Place].self, forKey: .places) {
             self.places = places
         } else if let name = try decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent(String.self, forKey: .place),

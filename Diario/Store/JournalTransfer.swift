@@ -52,9 +52,8 @@ extension JournalStore {
         defer { try? manager.removeItem(at: unpacked) }
         try await Self.ditto(["-x", "-k", url.path, unpacked.path])
 
-        let entryFiles = (manager.enumerator(at: unpacked, includingPropertiesForKeys: nil)?.allObjects ?? [])
-            .compactMap { $0 as? URL }
-            .filter { $0.lastPathComponent == Self.entryFile }
+        let files = (manager.enumerator(at: unpacked, includingPropertiesForKeys: nil)?.allObjects ?? []).compactMap { $0 as? URL }
+        let entryFiles = files.filter { $0.lastPathComponent == Self.entryFile }
         guard !entryFiles.isEmpty else { throw TransferError.emptyBackup }
 
         let decoder = Self.makeDecoder()
@@ -76,6 +75,13 @@ extension JournalStore {
             restored.append(entry)
         }
         adopt(restored)
+        if let journalsFile = files.first(where: { $0.lastPathComponent == Self.journalsFile }) {
+            do {
+                mergeJournals(try JSONDecoder().decode([Journal].self, from: Data(contentsOf: journalsFile)))
+            } catch {
+                report("No se han podido leer los diarios de la copia", error)
+            }
+        }
         summary.imported = restored.count
         return summary
     }

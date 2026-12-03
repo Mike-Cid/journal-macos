@@ -1,12 +1,32 @@
 {
   "sourceLanguage": "es",
   "strings": {
+    "%@ este año": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ this year"
+          }
+        }
+      }
+    },
     "%@ y %lld más": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ and %2$lld more"
+          }
+        }
+      }
+    },
+    "%lld este mes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld this month"
           }
         }
       }
@@ -361,6 +381,16 @@
         }
       }
     },
+    "Crear": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        }
+      }
+    },
     "Cursiva": {
       "localizations": {
         "en": {
@@ -437,6 +467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Journal Locked"
+          }
+        }
+      }
+    },
+    "Diarios": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Journals"
           }
         }
       }
@@ -531,6 +571,26 @@
         }
       }
     },
+    "Eliminar diario": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Journal"
+          }
+        }
+      }
+    },
+    "Eliminar diario…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Journal…"
+          }
+        }
+      }
+    },
     "Eliminar fila": {
       "localizations": {
         "en": {
@@ -621,6 +681,16 @@
         }
       }
     },
+    "Estadísticas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistics"
+          }
+        }
+      }
+    },
     "Estilo": {
       "localizations": {
         "en": {
@@ -667,6 +737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save as PDF…"
+          }
+        }
+      }
+    },
+    "Has escrito": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've written"
           }
         }
       }
@@ -861,22 +941,32 @@
         }
       }
     },
-    "Mapa": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Map"
-          }
-        }
-      }
-    },
     "Mapas intentará situarlo; si no puede, no saldrá en el mapa.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Maps will try to locate it; if it can't, it won't appear on the map."
+          }
+        }
+      }
+    },
+    "Mes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month"
+          }
+        }
+      }
+    },
+    "Mover a": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move To"
           }
         }
       }
@@ -1041,6 +1131,36 @@
         }
       }
     },
+    "No se han podido guardar los diarios": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save the journals"
+          }
+        }
+      }
+    },
+    "No se han podido leer los diarios": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the journals"
+          }
+        }
+      }
+    },
+    "No se han podido leer los diarios de la copia": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the backup's journals"
+          }
+        }
+      }
+    },
     "No se han podido leer: %lld.": {
       "localizations": {
         "en": {
@@ -1051,12 +1171,32 @@
         }
       }
     },
+    "Nombre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
     "Nueva entrada": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "New Entry"
+          }
+        }
+      }
+    },
+    "Nuevo diario": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Journal"
           }
         }
       }
@@ -1181,6 +1321,36 @@
         }
       }
     },
+    "Renombrar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        }
+      }
+    },
+    "Renombrar diario": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename Journal"
+          }
+        }
+      }
+    },
+    "Renombrar…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename…"
+          }
+        }
+      }
+    },
     "Sacar a su propia fila": {
       "localizations": {
         "en": {
@@ -1211,6 +1381,26 @@
         }
       }
     },
+    "Sitios": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Places"
+          }
+        }
+      }
+    },
+    "Sitios visitados": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Places Visited"
+          }
+        }
+      }
+    },
     "Subir": {
       "localizations": {
         "en": {
@@ -1227,6 +1417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Underline"
+          }
+        }
+      }
+    },
+    "Sus entradas no se borran: pasan a «%@».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its entries aren't deleted: they move to “%@”."
           }
         }
       }
@@ -1351,22 +1551,22 @@
         }
       }
     },
-    "Vista": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View"
-          }
-        }
-      }
-    },
     "Ya estaban en el diario: %lld.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Already in the journal: %lld."
+          }
+        }
+      }
+    },
+    "^[%lld entrada](inflect: true)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "^[%lld entry](inflect: true)"
           }
         }
       }
@@ -1381,12 +1581,62 @@
         }
       }
     },
+    "días este año": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "days this year"
+          }
+        }
+      }
+    },
+    "entradas este año": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "entries this year"
+          }
+        }
+      }
+    },
+    "palabras": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "words"
+          }
+        }
+      }
+    },
+    "sitios distintos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "different places"
+          }
+        }
+      }
+    },
     "¿Borrar «%@»?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Delete “%@”?"
+          }
+        }
+      }
+    },
+    "¿Eliminar el diario «%@»?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the journal “%@”?"
           }
         }
       }

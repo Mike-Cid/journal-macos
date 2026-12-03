@@ -1,38 +1,77 @@
 import SwiftUI
 
+/// La ventana desbloqueada: estadísticas, sitios y diarios en la barra lateral, y al lado lo elegido.
 struct HomeView: View {
     @Environment(JournalStore.self) private var store
     @Environment(Session.self) private var session
-    @State private var search = ""
-    @State private var pendingDelete: Entry?
-    @State private var mode = Mode.entries
 
-    private enum Mode: CaseIterable, Identifiable {
-        case entries, map
-
-        var id: Self { self }
-
-        var label: LocalizedStringKey {
-            switch self {
-            case .entries: "Entradas"
-            case .map: "Mapa"
+    var body: some View {
+        @Bindable var session = session
+        NavigationSplitView {
+            JournalSidebar()
+                .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 320)
+        } detail: {
+            NavigationStack(path: $session.path) {
+                Group {
+                    switch session.sidebar {
+                    case .stats: StatsView()
+                    case .places: JournalMapView(entries: store.entries).navigationTitle("Sitios")
+                    case .journal(let id): JournalEntriesView(journalID: id).id(id)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem {
+                        Menu("Importar y exportar", systemImage: "arrow.up.arrow.down") {
+                            TransferButtons(store: store)
+                        }
+                    }
+                    ToolbarItem {
+                        Button("Bloquear", systemImage: "lock") {
+                            store.flush()
+                            session.lock()
+                        }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Nueva entrada", systemImage: "square.and.pencil") {
+                            session.openNewEntry(in: store)
+                        }
+                    }
+                }
+                .navigationDestination(for: UUID.self) { id in
+                    if let entry = store.entry(id) {
+                        EntryEditorView(entry: entry)
+                            .id(id)
+                    }
+                }
+            }
+            .overlay {
+                if store.isBusy {
+                    ProgressView("Trabajando…")
+                        .padding(28)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                }
             }
         }
+        .onChange(of: session.sidebar) { session.path = [] }
     }
+}
+
+/// Las entradas de un diario, por meses y con búsqueda.
+struct JournalEntriesView: View {
+    @Environment(JournalStore.self) private var store
+    let journalID: UUID?
+    @State private var search = ""
+    @State private var pendingDelete: Entry?
 
     private struct MonthSection: Identifiable {
         let id: Date
         var entries: [Entry]
     }
 
-    private var filteredEntries: [Entry] {
-        search.isEmpty ? store.entries : store.entries.filter { $0.searchableText.localizedStandardContains(search) }
-    }
-
-    private var sections: [MonthSection] {
+    private func sections(of entries: [Entry]) -> [MonthSection] {
         let calendar = Calendar.current
         var sections: [MonthSection] = []
-        for entry in filteredEntries {
+        for entry in entries where search.isEmpty || entry.searchableText.localizedStandardContains(search) {
             let month = calendar.dateInterval(of: .month, for: entry.date)?.start ?? entry.date
             if sections.last?.id == month {
                 sections[sections.count - 1].entries.append(entry)
@@ -44,60 +83,9 @@ struct HomeView: View {
     }
 
     var body: some View {
-        @Bindable var session = session
-        NavigationStack(path: $session.path) {
-            Group {
-                switch mode {
-                case .entries: grid
-                case .map: JournalMapView(entries: filteredEntries)
-                }
-            }
-            .navigationTitle("Diario")
-            .searchable(text: $search, prompt: "Buscar en el diario")
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker("Vista", selection: $mode) {
-                        ForEach(Mode.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                ToolbarItem {
-                    Menu("Importar y exportar", systemImage: "arrow.up.arrow.down") {
-                        TransferButtons(store: store)
-                    }
-                }
-                ToolbarItem {
-                    Button("Bloquear", systemImage: "lock") {
-                        store.flush()
-                        session.lock()
-                    }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Nueva entrada", systemImage: "square.and.pencil") {
-                        session.openNewEntry(in: store)
-                    }
-                }
-            }
-            .navigationDestination(for: UUID.self) { id in
-                if let entry = store.entry(id) {
-                    EntryEditorView(entry: entry)
-                        .id(id)
-                }
-            }
-            .deleteConfirmation(for: $pendingDelete)
-            .overlay {
-                if store.isBusy {
-                    ProgressView("Trabajando…")
-                        .padding(28)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                }
-            }
-        }
-    }
-
-    private var grid: some View {
-        let sections = sections
-        return ScrollView {
+        let entries = store.entries(in: journalID)
+        let sections = sections(of: entries)
+        ScrollView {
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 240, maximum: 360), spacing: 22)],
                 alignment: .leading,
@@ -111,6 +99,14 @@ struct HomeView: View {
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
+                                if !store.journals.isEmpty {
+                                    Menu("Mover a", systemImage: "book.closed") {
+                                        ForEach(store.journalIDs, id: \.self) { id in
+                                            Button(store.name(of: id)) { store.move(entry.id, to: id) }
+                                                .disabled(id == journalID)
+                                        }
+                                    }
+                                }
                                 Button("Borrar entrada…", systemImage: "trash", role: .destructive) {
                                     pendingDelete = entry
                                 }
@@ -130,7 +126,7 @@ struct HomeView: View {
             .padding(28)
         }
         .overlay {
-            if store.entries.isEmpty {
+            if entries.isEmpty {
                 ContentUnavailableView(
                     "Tu diario está vacío",
                     systemImage: "book.closed",
@@ -140,6 +136,10 @@ struct HomeView: View {
                 ContentUnavailableView.search(text: search)
             }
         }
+        .navigationTitle(store.name(of: journalID))
+        .navigationSubtitle(Text("^[\(entries.count) entrada](inflect: true)"))
+        .searchable(text: $search, prompt: "Buscar en el diario")
+        .deleteConfirmation(for: $pendingDelete)
     }
 }
 

@@ -14,6 +14,8 @@ struct Notice: Equatable {
 @Observable
 final class JournalStore {
     private(set) var entries: [Entry] = []
+    /// Los diarios creados por el usuario, sin el principal.
+    private(set) var journals: [Journal] = []
     /// Hay una importación o exportación en marcha.
     private(set) var isBusy = false
     /// Aviso pendiente de enseñar: errores (para no callarlos) y resultados de importar o exportar.
@@ -26,6 +28,7 @@ final class JournalStore {
     @ObservationIgnored private let log = Logger(subsystem: "app.diario.Diario", category: "store")
 
     static let entryFile = "entry.json"
+    static let journalsFile = "journals.json"
     /// Píxeles del lado mayor con que se pintan las imágenes en la página de una entrada.
     nonisolated static let pagePixels = 2400
     private static let saveDelay: Duration = .milliseconds(600)
@@ -46,8 +49,8 @@ final class JournalStore {
     }
 
     @discardableResult
-    func createEntry() -> Entry {
-        let entry = Entry()
+    func createEntry(in journalID: UUID? = nil) -> Entry {
+        let entry = Entry(journalID: journalID)
         entries.insert(entry, at: 0)
         write(entry)
         return entry
@@ -102,6 +105,71 @@ final class JournalStore {
             try FileManager.default.trashItem(at: folder(for: id), resultingItemURL: nil)
         } catch {
             report("No se ha podido borrar la entrada", error)
+        }
+    }
+
+    // MARK: - Diarios
+
+    /// Todos los diarios, empezando por el principal (`nil`).
+    var journalIDs: [UUID?] {
+        [nil] + journals.map(\.id)
+    }
+
+    func name(of journalID: UUID?) -> String {
+        journals.first { $0.id == journalID }?.name ?? String(localized: "Diario")
+    }
+
+    /// El diario de la entrada; el principal si no tiene o si el suyo ya no existe.
+    func journalID(of entry: Entry) -> UUID? {
+        journals.contains { $0.id == entry.journalID } ? entry.journalID : nil
+    }
+
+    func entries(in journalID: UUID?) -> [Entry] {
+        entries.filter { self.journalID(of: $0) == journalID }
+    }
+
+    @discardableResult
+    func createJournal(named name: String) -> Journal {
+        let journal = Journal(name: name)
+        journals.append(journal)
+        writeJournals()
+        return journal
+    }
+
+    func renameJournal(_ id: UUID, to name: String) {
+        guard let index = journals.firstIndex(where: { $0.id == id }) else { return }
+        journals[index].name = name
+        writeJournals()
+    }
+
+    /// Borra un diario; sus entradas pasan al principal.
+    func deleteJournal(_ id: UUID) {
+        journals.removeAll { $0.id == id }
+        writeJournals()
+        for entry in entries where entry.journalID == id { move(entry.id, to: nil) }
+    }
+
+    func move(_ entryID: UUID, to journalID: UUID?) {
+        guard var entry = entry(entryID) else { return }
+        entry.journalID = journalID
+        update(entry)
+    }
+
+    /// Añade los diarios de una copia de seguridad que todavía no estén.
+    func mergeJournals(_ restored: [Journal]) {
+        let new = restored.filter { journal in !journals.contains { $0.id == journal.id } }
+        guard !new.isEmpty else { return }
+        journals += new
+        writeJournals()
+    }
+
+    private func writeJournals() {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(journals).write(to: root.appending(path: Self.journalsFile), options: .atomic)
+        } catch {
+            report("No se han podido guardar los diarios", error)
         }
     }
 
@@ -196,6 +264,14 @@ final class JournalStore {
         let manager = FileManager.default
         do {
             try manager.createDirectory(at: root, withIntermediateDirectories: true)
+            let journalsURL = root.appending(path: Self.journalsFile)
+            if manager.fileExists(atPath: journalsURL.path) {
+                do {
+                    journals = try JSONDecoder().decode([Journal].self, from: Data(contentsOf: journalsURL))
+                } catch {
+                    report("No se han podido leer los diarios", error)
+                }
+            }
             let folders = try manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             let decoder = Self.makeDecoder()
             entries = folders.compactMap { folder in
