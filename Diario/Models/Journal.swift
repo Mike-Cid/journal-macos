@@ -21,6 +21,8 @@ struct JournalStats {
     /// Días distintos con alguna entrada.
     let daysThisYear: Int
     let daysThisMonth: Int
+    /// Días con alguna entrada, de cualquier año, para el calendario.
+    let writtenDays: Set<Date>
     let words: Int
     let wordsThisYear: Int
     /// Sitios distintos (sin importar mayúsculas), de más a menos entradas.
@@ -33,6 +35,7 @@ struct JournalStats {
         let days = Set(thisYear.map { calendar.startOfDay(for: $0.date) })
         daysThisYear = days.count
         daysThisMonth = days.count(where: { calendar.isDate($0, equalTo: now, toGranularity: .month) })
+        writtenDays = Set(entries.map { calendar.startOfDay(for: $0.date) })
         words = entries.reduce(0) { $0 + $1.wordCount }
         wordsThisYear = thisYear.reduce(0) { $0 + $1.wordCount }
 

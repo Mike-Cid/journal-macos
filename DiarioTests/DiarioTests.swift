@@ -439,6 +439,20 @@ final class DiarioTests: XCTestCase {
         XCTAssertEqual(JournalStore(root: root).entries(in: nil).count, 2)
     }
 
+    func testImageFilesFollowThePageOrderStartingWithTheCover() {
+        let size = CGSize(width: 400, height: 200)
+        func item(_ file: String) -> ImageItem { ImageItem(file: file, naturalSize: size, maxWidth: 300) }
+        var entry = Entry()
+        entry.cover = Cover(file: "portada.jpg")
+        entry.blocks = [
+            Block(.images(ImageRow(items: [item("a.png"), item("b.png")]))),
+            Block(.text(TextContent(text: "Al lado", sideImage: SideImage(item: item("c.png"), side: .leading)))),
+            Block(.images(ImageRow(items: [item("d.png")]))),
+        ]
+        XCTAssertEqual(entry.imageFiles, ["portada.jpg", "a.png", "b.png", "c.png", "d.png"])
+        XCTAssertEqual(entry.referencedFiles, Set(entry.imageFiles))
+    }
+
     func testStatsCountThisYearsEntriesDaysWordsAndDistinctPlaces() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Madrid")!
@@ -464,6 +478,7 @@ final class DiarioTests: XCTestCase {
         XCTAssertEqual(stats.entriesPerMonth, [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0])
         XCTAssertEqual(stats.daysThisYear, 2)
         XCTAssertEqual(stats.daysThisMonth, 1)
+        XCTAssertEqual(stats.writtenDays, [day(2026, 3, 2, hour: 0), day(2026, 11, 14, hour: 0), day(2025, 8, 1, hour: 0)])
         // «Paseo» en cada título; la raya suelta no cuenta como palabra.
         XCTAssertEqual(stats.wordsThisYear, 7 + 4 + 2)
         XCTAssertEqual(stats.words, 7 + 4 + 2 + 4)

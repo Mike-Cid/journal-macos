@@ -21,6 +21,16 @@
         }
       }
     },
+    "%lld de %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
     "%lld este mes": {
       "localizations": {
         "en": {
@@ -67,6 +77,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alignment"
+          }
+        }
+      }
+    },
+    "Ampliar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom In"
           }
         }
       }
@@ -257,6 +277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search the journal"
+          }
+        }
+      }
+    },
+    "Calendario": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar"
           }
         }
       }
@@ -761,12 +791,42 @@
         }
       }
     },
+    "Haz doble clic para verla en grande": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-click to view it full size"
+          }
+        }
+      }
+    },
     "Imagen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Image"
+          }
+        }
+      }
+    },
+    "Imagen anterior": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Image"
+          }
+        }
+      }
+    },
+    "Imagen siguiente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Image"
           }
         }
       }
@@ -957,6 +1017,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Month"
+          }
+        }
+      }
+    },
+    "Mes anterior": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Month"
+          }
+        }
+      }
+    },
+    "Mes siguiente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Month"
           }
         }
       }
@@ -1307,6 +1387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove Last Row"
+          }
+        }
+      }
+    },
+    "Reducir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom Out"
           }
         }
       }

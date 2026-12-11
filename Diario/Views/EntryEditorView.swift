@@ -52,6 +52,7 @@ struct EntryEditorView: View {
             if isEditing { insertBar }
         }
         .environment(\.isEditingEntry, isEditing)
+        .environment(\.showImage) { showImage($0) }
         .navigationTitle(entry.displayTitle)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -123,6 +124,12 @@ struct EntryEditorView: View {
         }
     }
 
+    /// Abre la imagen en el visor, con las demás de la entrada para pasar de una a otra.
+    private func showImage(_ file: String) {
+        let files = entry.imageFiles
+        session.viewingImage = ImageViewing(entryID: entry.id, files: files, index: files.firstIndex(of: file) ?? 0)
+    }
+
     // MARK: - Portada y cabecera
 
     private var coverSection: some View {
@@ -131,6 +138,7 @@ struct EntryEditorView: View {
                 FramedImage(file: cover.file, framing: cover.framing, entryID: entry.id)
                     .aspectRatio(Cover.aspectRatio, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 20))
+                    .opensOnDoubleClick(isEnabled: !isEditing) { showImage(cover.file) }
                     .contextMenu {
                         if !isEditing { ImageActions(file: cover.file, entryID: entry.id) }
                     }
@@ -464,6 +472,8 @@ private struct ImageDrag {
 extension EnvironmentValues {
     /// `false` mientras la entrada está bloqueada: los bloques se pueden leer pero no cambiar.
     @Entry var isEditingEntry = true
+    /// Abre en grande una imagen de la entrada, por su nombre de fichero.
+    @Entry var showImage: (String) -> Void = { _ in }
 }
 
 /// Lo que necesitan «Deshacer» y «Rehacer» del menú Edición de la entrada abierta.

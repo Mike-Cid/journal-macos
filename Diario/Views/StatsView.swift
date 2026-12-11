@@ -7,6 +7,9 @@ enum StatsPalette {
     static let violet = [Color(red: 0.49, green: 0.53, blue: 0.96), Color(red: 0.34, green: 0.31, blue: 0.72)]
     static let coral = [Color(red: 0.95, green: 0.47, blue: 0.43), Color(red: 0.78, green: 0.23, blue: 0.31)]
     static let dusk = [Color(red: 0.31, green: 0.33, blue: 0.54), Color(red: 0.19, green: 0.19, blue: 0.35)]
+    /// Apagados, para el calendario: fondo de tinta y, en melocotón, los días con entrada.
+    static let ink = [Color(red: 0.24, green: 0.23, blue: 0.29), Color(red: 0.17, green: 0.16, blue: 0.21)]
+    static let written = Color(red: 0.98, green: 0.72, blue: 0.60)
 }
 
 extension View {
@@ -22,7 +25,7 @@ extension View {
     }
 }
 
-/// Estadísticas de todos los diarios: entradas por mes, palabras, días escritos y sitios.
+/// Estadísticas de todos los diarios: entradas por mes, palabras, días escritos, sitios y calendario.
 struct StatsView: View {
     @Environment(JournalStore.self) private var store
 
@@ -37,6 +40,10 @@ struct StatsView: View {
                 GridRow {
                     days(stats)
                     places(stats).gridCellColumns(2)
+                }
+                GridRow {
+                    card(StatsPalette.ink) { WrittenDaysCalendar(days: stats.writtenDays) }
+                        .gridCellColumns(3)
                 }
             }
             .frame(maxWidth: 980)
@@ -160,5 +167,164 @@ struct StatsView: View {
                 .frame(maxWidth: .infinity, maxHeight: 200)
             }
         }
+    }
+}
+
+/// Tres meses seguidos con los días en que hay alguna entrada marcados; las flechas cambian de mes
+/// y un día marcado muestra sus entradas.
+private struct WrittenDaysCalendar: View {
+    let days: Set<Date>
+    private let calendar = Calendar.current
+    /// El último de los tres meses; al abrir, el actual.
+    @State private var lastMonth = Calendar.current.dateInterval(of: .month, for: .now)!.start
+    /// El día cuyas entradas se ven en un globo.
+    @State private var openDay: Date?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Text("Calendario").font(.headline)
+                Spacer()
+                arrow("Mes anterior", systemImage: "chevron.left", by: -1)
+                arrow("Mes siguiente", systemImage: "chevron.right", by: 1)
+            }
+            HStack(alignment: .top, spacing: 28) {
+                ForEach([-2, -1, 0], id: \.self) { offset in
+                    month(calendar.date(byAdding: .month, value: offset, to: lastMonth)!)
+                }
+            }
+        }
+    }
+
+    private func arrow(_ title: LocalizedStringKey, systemImage: String, by months: Int) -> some View {
+        Button {
+            lastMonth = calendar.date(byAdding: .month, value: months, to: lastMonth)!
+        } label: {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .font(.callout.weight(.semibold))
+                .frame(width: 28, height: 28)
+                .background(.white.opacity(0.15), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .help(title)
+    }
+
+    private func month(_ start: Date) -> some View {
+        let length = calendar.range(of: .day, in: .month, for: start)!.count
+        let blanks = (calendar.component(.weekday, from: start) - calendar.firstWeekday + 7) % 7
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let firstIndex = calendar.firstWeekday - 1
+        let weekdays = Array(symbols[firstIndex...] + symbols[..<firstIndex])
+        // Dos rejillas: en una sola, los números de la cabecera y los días se pisarían como identificadores.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(start.formatted(.dateTime.month(.wide).year()).capitalizedFirst)
+                .font(.subheadline.weight(.semibold))
+            LazyVGrid(columns: columns) {
+                ForEach(weekdays.indices, id: \.self) { index in
+                    Text(weekdays[index]).font(.caption2.weight(.semibold)).opacity(0.6)
+                }
+            }
+            LazyVGrid(columns: columns, spacing: 6) {
+                // Los días antes del 1 son huecos, para que el 1 caiga en su día de la semana.
+                ForEach((1 - blanks)...length, id: \.self) { day in
+                    if day < 1 {
+                        Color.clear
+                    } else {
+                        dayCell(day, in: start)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func dayCell(_ day: Int, in monthStart: Date) -> some View {
+        let date = calendar.date(byAdding: .day, value: day - 1, to: monthStart)!
+        let number = Text(day, format: .number).monospacedDigit().frame(width: 30, height: 30)
+        return Group {
+            if days.contains(date) {
+                Button { openDay = date } label: {
+                    number
+                        .font(.callout.weight(.bold))
+                        .foregroundStyle(StatsPalette.ink[1])
+                        .background(StatsPalette.written, in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .pointerStyle(.link)
+                .popover(isPresented: isOpen(date), arrowEdge: .bottom) {
+                    DayEntries(day: date) { openDay = nil }
+                }
+            } else {
+                number.font(.callout).opacity(0.85)
+            }
+        }
+        .overlay {
+            if calendar.isDateInToday(date) {
+                Circle().stroke(.white, lineWidth: 1.5).padding(-3)
+            }
+        }
+    }
+
+    private func isOpen(_ day: Date) -> Binding<Bool> {
+        Binding(get: { openDay == day }, set: { if !$0 { openDay = nil } })
+    }
+}
+
+/// Las entradas de un día, de todos los diarios; al pulsar una se abre en el editor.
+private struct DayEntries: View {
+    @Environment(JournalStore.self) private var store
+    @Environment(Session.self) private var session
+    let day: Date
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(day.formatted(date: .complete, time: .omitted).capitalizedFirst)
+                .font(.headline)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 4)
+            ForEach(store.entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }) { entry in
+                DayEntryRow(entry: entry) {
+                    close()
+                    session.path.append(.entry(entry.id))
+                }
+            }
+        }
+        .padding(10)
+        .frame(width: 340)
+    }
+}
+
+private struct DayEntryRow: View {
+    let entry: Entry
+    let open: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 10) {
+                EntryThumbnail(entry: entry)
+                    .frame(width: 72, height: 72 / Cover.aspectRatio)
+                    .clipShape(.rect(cornerRadius: 6))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.displayTitle).font(.headline).lineLimit(1)
+                    let excerpt = entry.excerpt
+                    if !excerpt.isEmpty {
+                        Text(excerpt).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(8)
+            .background(.quaternary.opacity(isHovering ? 1 : 0), in: .rect(cornerRadius: 8))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
     }
 }

@@ -15,6 +15,13 @@ enum Route: Hashable {
     case place(String)
 }
 
+/// Una imagen abierta en el visor y las demás de su entrada, para pasar de una a otra.
+struct ImageViewing: Equatable {
+    let entryID: UUID
+    let files: [String]
+    var index: Int
+}
+
 /// Estado de la sesión: si el diario está desbloqueado y qué entrada hay abierta.
 @MainActor
 @Observable
@@ -24,6 +31,8 @@ final class Session {
     var sidebar = SidebarItem.journal(nil)
     /// Pantallas abiertas en la navegación (vacío = lo elegido en la barra lateral).
     var path: [Route] = []
+    /// La imagen que se ve en grande sobre toda la ventana.
+    var viewingImage: ImageViewing?
 
     @ObservationIgnored private var isAuthenticating = false
     /// Entrada recién creada que todavía espera su ubicación actual.
@@ -46,6 +55,7 @@ final class Session {
 
     func lock() {
         isUnlocked = false
+        viewingImage = nil
     }
 
     /// Pide Touch ID y, si no está disponible, la contraseña del Mac.

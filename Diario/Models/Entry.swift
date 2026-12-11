@@ -60,16 +60,18 @@ struct Entry: Codable, Identifiable, Equatable {
     }
 
     /// Ficheros de imagen que la entrada sigue usando.
-    var referencedFiles: Set<String> {
-        var files: Set<String> = []
+    var referencedFiles: Set<String> { Set(imageFiles) }
+
+    /// Las imágenes en el orden en que se ven: la portada y luego las de la página.
+    var imageFiles: [String] {
+        var files = cover.map { [$0.file] } ?? []
         for block in blocks {
             switch block.content {
-            case .images(let row): files.formUnion(row.items.map(\.file))
-            case .text(let text): if let side = text.sideImage { files.insert(side.item.file) }
+            case .images(let row): files += row.items.map(\.file)
+            case .text(let text): if let side = text.sideImage { files.append(side.item.file) }
             case .table: break
             }
         }
-        if let cover { files.insert(cover.file) }
         return files
     }
 }

@@ -138,8 +138,10 @@ struct ImageRowView: View {
 
 /// Imagen con tiradores: los lados recortan y la esquina escala.
 /// Un clic abre su encuadre y arrastrándola se lleva a otro sitio de la entrada.
+/// Al leer, un doble clic la abre en grande.
 struct ResizableImage<MenuItems: View>: View {
     @Environment(\.isEditingEntry) private var isEditing
+    @Environment(\.showImage) private var showImage
     @Binding var item: ImageItem
     let entryID: UUID
     let maxWidth: Double
@@ -161,6 +163,7 @@ struct ResizableImage<MenuItems: View>: View {
             .contentShape(.rect)
             .gesture(moveGesture, isEnabled: isEditing)
             .gesture(TapGesture().onEnded { isFraming = true }, isEnabled: isEditing)
+            .opensOnDoubleClick(isEnabled: !isEditing) { showImage(item.file) }
             .help(isEditing ? LocalizedStringKey("Haz clic para ajustar el encuadre o arrástrala para moverla") : "")
             .overlay {
                 if isEditing, isHovering || dragStart != nil {

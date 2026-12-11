@@ -58,6 +58,14 @@ struct HomeView: View {
             }
         }
         .onChange(of: session.sidebar) { session.path = [] }
+        .onChange(of: session.path) { session.viewingImage = nil }
+        .overlay {
+            if let viewing = session.viewingImage {
+                ImageViewer(viewing: viewing)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: session.viewingImage)
     }
 }
 
